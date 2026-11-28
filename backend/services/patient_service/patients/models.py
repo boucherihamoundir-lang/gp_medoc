@@ -52,6 +52,14 @@ class PatientProfile(models.Model):
     def full_name(self):
         return f"{self.civility} {self.first_name} {self.last_name}".strip()
 
+    def save(self, *args, **kwargs):
+        if self.weight and self.height and self.height > 0:
+            h = self.height / 100
+            self.bmi = round(self.weight / (h * h), 1)
+        else:
+            self.bmi = None
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.full_name} ({self.blood_group}) - {self.wilaya}"
 
