@@ -1,11 +1,12 @@
 // MEDOC Service Worker
-const CACHE_NAME = 'medoc-cache-v1';
+const CACHE_NAME = 'medoc-cache-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './medecin.html',
   './patient.html',
   './doctor.html',
+  './admin.html',
   './styles.css',
   './app.js',
   './patient-app.js',

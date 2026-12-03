@@ -139,6 +139,7 @@ class AuthRootView(APIView):
                 "users": "/api/v1/auth/users/",
                 "token_refresh": "/api/v1/auth/token/refresh/",
                 "verify": "/api/v1/auth/verify/",
-                "admin": "/admin/"
+                "admin": "/django-admin/",
+                "frontend_portal": "/"
             }
         })

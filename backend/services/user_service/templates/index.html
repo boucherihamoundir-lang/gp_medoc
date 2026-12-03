@@ -1,0 +1,657 @@
+{% verbatim %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEDOC - Portail Médical & Santé Connectée | Prenez RDV en ligne</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  
+  <!-- PWA & Mobile Capabilities -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MEDOC">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            medical: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Font Awesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body class="theme-blue bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+
+<div id="portal-app" class="flex-1 flex flex-col" v-cloak>
+
+  <!-- ==================== TOP BAR / NAVIGATION ==================== -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      
+      <!-- Brand Logo -->
+      <a href="index.html" class="flex items-center gap-3.5 group">
+        <div class="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center p-1 shadow-md shadow-sky-500/10 border border-slate-200 dark:border-slate-700 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
+          <img src="logo.png" alt="MEDOC" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-black text-2xl tracking-wider text-blue-600 dark:text-blue-400">MEDOC</span>
+            <span class="hidden sm:inline px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 rounded-full border border-emerald-200 dark:border-emerald-800">
+              Portail Patient & Santé
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Santé Connectée • Algérie 🇩🇿</p>
+        </div>
+      </a>
+
+      <!-- Quick Nav Links for Patient -->
+      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600 dark:text-slate-300">
+        <a href="#search-section" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-magnifying-glass text-emerald-500"></i>
+          <span>Trouver un Médecin</span>
+        </a>
+        <a href="#how-it-works" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-question text-sky-500"></i>
+          <span>Comment ça marche</span>
+        </a>
+        <a href="#patient-services" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-heart-pulse text-rose-500"></i>
+          <span>Services Patients</span>
+        </a>
+      </nav>
+
+      <!-- Actions : Subtle Doctor Link + Patient Portal (Primary) -->
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <!-- Dark Mode Toggle -->
+        <button 
+          @click="toggleDarkMode" 
+          class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+          title="Basculer le mode sombre / clair">
+          <i :class="darkMode ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-slate-600'"></i>
+        </button>
+
+        <!-- Install PWA Button (PC & Mobile) -->
+        <button 
+          v-if="canInstall"
+          @click="installPWA" 
+          class="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition cursor-pointer"
+          title="Installer l'application MEDOC">
+          <i class="fa-solid fa-circle-down text-sky-500"></i>
+          <span>Installer</span>
+        </button>
+
+        <!-- Lien Discret Médecin -->
+        <a 
+          href="medecin.html" 
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-sky-50 hover:text-sky-700 dark:hover:bg-sky-950/50 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700 rounded-xl transition"
+          title="Si vous êtes médecin, cliquez ici">
+          <i class="fa-solid fa-user-doctor text-sky-600 dark:text-sky-400"></i>
+          <span class="hidden sm:inline">Vous êtes médecin ?</span>
+          <span class="sm:hidden">Médecin ?</span>
+        </a>
+
+        <!-- Bouton Principal Espace Patient -->
+        <a 
+          href="patient.html" 
+          class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl transition shadow-md shadow-emerald-600/20">
+          <i class="fa-solid fa-hospital-user"></i>
+          <span>Espace Patient</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT (PATIENT-CENTRIC) ==================== -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- ==================== HERO SECTION (PATIENT FIRST) ==================== -->
+    <section class="relative overflow-hidden bg-gradient-to-b from-emerald-50/60 via-slate-50 to-white dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 pt-10 pb-16 sm:py-20 border-b border-slate-200 dark:border-slate-800">
+      
+      <!-- Background Ambient Glow -->
+      <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-r from-emerald-400/15 via-teal-400/15 to-sky-400/15 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
+        
+        <!-- National Algerian Badge -->
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-100/80 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800/80 shadow-sm mb-6">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+          <span>Portail Patient National • 58 Wilayas d'Algérie 🇩🇿</span>
+        </div>
+
+        <!-- Main Catchphrase -->
+        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight max-w-4xl leading-tight">
+          Prenez rendez-vous en ligne avec votre <span class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">médecin</span> en Algérie
+        </h1>
+        
+        <p class="mt-4 sm:mt-6 text-base sm:text-lg text-slate-600 dark:text-slate-300 font-medium max-w-2xl leading-relaxed">
+          Trouvez un praticien de confiance près de chez vous, réservez une consultation au cabinet ou en téléconsultation vidéo, et gérez tout votre dossier médical en toute sécurité.
+        </p>
+
+        <!-- ==================== INTERACTIVE SEARCH BOX FOR PATIENTS ==================== -->
+        <div id="search-section" class="w-full max-w-4xl mt-8 sm:mt-10 bg-white dark:bg-slate-900 rounded-3xl p-3 sm:p-4 shadow-2xl shadow-emerald-500/10 border-2 border-emerald-100 dark:border-emerald-900/60">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3">
+            
+            <!-- 1. Search Query (Doctor Name / Specialty) -->
+            <div class="md:col-span-5 relative">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-stethoscope text-emerald-600"></i>
+              </div>
+              <input 
+                type="text" 
+                v-model="searchQuery"
+                @keyup.enter="performSearch"
+                placeholder="Médecin, spécialité (ex: Cardiologue, Pédiatre...)"
+                class="w-full pl-10 pr-3 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+            </div>
+
+            <!-- 2. Wilaya Selector (58 Wilayas) -->
+            <div class="md:col-span-4 relative">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-location-dot text-sky-600"></i>
+              </div>
+              <select 
+                v-model="selectedWilaya"
+                class="w-full pl-10 pr-8 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition appearance-none">
+                <option value="">Toutes les 58 Wilayas</option>
+                <option v-for="w in wilayas" :key="w.code" :value="w.name">
+                  {{ w.code }} - {{ w.name }}
+                </option>
+              </select>
+              <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-chevron-down text-xs"></i>
+              </div>
+            </div>
+
+            <!-- 3. Search Action Button -->
+            <div class="md:col-span-3">
+              <button 
+                @click="performSearch"
+                class="w-full h-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>Rechercher</span>
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Quick Filters Bar (Type & Quick Access) -->
+          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+              <span class="font-bold">Mode de consultation :</span>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" v-model="filterTeleconsult" class="rounded text-emerald-600 focus:ring-emerald-500">
+                <span class="font-semibold text-slate-700 dark:text-slate-300">Visioconsultation uniquement</span>
+              </label>
+            </div>
+
+            <a href="patient.html?tab=doctors" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+              <span>Voir tous les médecins</span>
+              <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- ==================== SPECIALTY PILLS ==================== -->
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-2 max-w-3xl">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">Populaire :</span>
+          <button 
+            v-for="spec in popularSpecialties" 
+            :key="spec.name"
+            @click="searchBySpecialty(spec.name)"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-full border border-slate-200 dark:border-slate-700 shadow-sm transition group">
+            <i :class="[spec.icon, 'text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform']"></i>
+            <span>{{ spec.name }}</span>
+          </button>
+        </div>
+
+        <!-- ==================== KEY REASSURANCE BAR ==================== -->
+        <div class="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-4xl text-center">
+          <div class="p-3 bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-emerald-600 dark:text-emerald-400 font-black text-lg">58 Wilayas</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Couverture nationale</div>
+          </div>
+          <div class="p-3 bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-teal-600 dark:text-teal-400 font-black text-lg">24h/24 & 7j/7</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Prise de RDV en ligne</div>
+          </div>
+          <div class="p-3 bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-sky-600 dark:text-sky-400 font-black text-lg">100% Gratuit</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Pour les patients</div>
+          </div>
+          <div class="p-3 bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-indigo-600 dark:text-indigo-400 font-black text-lg">Chiffré & Sûr</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Secret médical respecté</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== PATIENT SERVICES SECTION ==================== -->
+    <section id="patient-services" class="py-14 sm:py-20 bg-white dark:bg-slate-900 transition-colors">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12 space-y-3">
+          <span class="px-3 py-1 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold uppercase tracking-wider rounded-full border border-emerald-200 dark:border-emerald-800">
+            Tout pour votre santé
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white">
+            Un portail pensé pour simplifier la vie des patients
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-medium">
+            Accédez à tous vos services de soins depuis votre ordinateur ou votre téléphone (PWA installable).
+          </p>
+        </div>
+
+        <!-- 4 Grid Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          
+          <!-- Card 1 -->
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-3xl border border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition-transform">
+                <i class="fa-solid fa-calendar-check"></i>
+              </div>
+              <h3 class="text-lg font-black text-slate-900 dark:text-white mb-2">Prise de RDV 24h/24</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Réservez instantanément votre créneau avec le praticien de votre choix, sans attente au téléphone ni déplacement inutile.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-700/60">
+              <a href="patient.html?tab=doctors" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5">
+                <span>Prendre un rendez-vous</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-3xl border border-slate-200 dark:border-slate-700/80 hover:border-teal-500 dark:hover:border-teal-500 shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition-transform">
+                <i class="fa-solid fa-video"></i>
+              </div>
+              <h3 class="text-lg font-black text-slate-900 dark:text-white mb-2">Téléconsultation Vidéo</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Consultez à distance en visio HD sécurisée depuis n'importe quelle wilaya pour un avis médical rapide ou un renouvellement.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-700/60">
+              <a href="patient.html?teleconsult=1" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1.5">
+                <span>Médecins en téléconsultation</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-3xl border border-slate-200 dark:border-slate-700/80 hover:border-sky-500 dark:hover:border-sky-500 shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition-transform">
+                <i class="fa-solid fa-notes-medical"></i>
+              </div>
+              <h3 class="text-lg font-black text-slate-900 dark:text-white mb-2">Carnet de Santé & Sang</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Gardez votre groupe sanguin (ABO), constantes vitales, allergies et antécédents médicaux toujours sécurisés et accessibles.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-700/60">
+              <a href="patient.html?tab=health-card" class="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1.5">
+                <span>Ouvrir mon carnet de santé</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-3xl border border-slate-200 dark:border-slate-700/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition-transform">
+                <i class="fa-solid fa-comments"></i>
+              </div>
+              <h3 class="text-lg font-black text-slate-900 dark:text-white mb-2">Messagerie & Ordonnances</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Communiquez directement avec votre médecin traitant et téléchargez vos ordonnances et bilans d'analyses en toute confidentialité.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-700/60">
+              <a href="patient.html?tab=chat" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1.5">
+                <span>Accéder à la messagerie</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </a>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Big Banner Patient Direct Access -->
+        <div class="mt-12 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 rounded-3xl p-6 sm:p-10 text-white shadow-2xl shadow-emerald-600/20 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="space-y-2 text-center md:text-left">
+            <h3 class="text-2xl sm:text-3xl font-black">Prêt à créer votre dossier patient ?</h3>
+            <p class="text-sm sm:text-base text-emerald-50 max-w-xl">
+              Inscription gratuite en 1 minute. Retrouvez vos médecins, vos consultations passées et votre historique de santé.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+            <a 
+              href="patient.html" 
+              class="w-full sm:w-auto px-7 py-4 bg-white hover:bg-slate-100 text-emerald-800 font-black text-sm rounded-2xl shadow-lg transition text-center flex items-center justify-center gap-2">
+              <i class="fa-solid fa-hospital-user text-emerald-600"></i>
+              <span>Ouvrir l'Espace Patient</span>
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== HOW IT WORKS SECTION (PATIENT) ==================== -->
+    <section id="how-it-works" class="py-14 sm:py-20 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 transition-colors">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div class="text-center max-w-3xl mx-auto mb-14 space-y-3">
+          <span class="px-3 py-1 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-xs font-extrabold uppercase tracking-wider rounded-full border border-sky-200 dark:border-sky-800">
+            Simple, Rapide & Sécurisé
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white">
+            Comment prendre soin de votre santé avec MEDOC ?
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-medium">
+            3 étapes intuitives pour consulter le praticien de votre choix.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          
+          <!-- Step 1 -->
+          <div class="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl font-black border border-emerald-200 dark:border-emerald-800">
+              1
+            </div>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white">Recherchez un praticien</h3>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Sélectionnez la spécialité médicale, votre wilaya (parmi les 58 wilayas) et découvrez les médecins disponibles.
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center text-2xl font-black border border-teal-200 dark:border-teal-800">
+              2
+            </div>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white">Choisissez date & heure</h3>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Choisissez le créneau qui vous convient, en présentiel au cabinet ou à distance par visioconsultation.
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-2xl font-black border border-cyan-200 dark:border-cyan-800">
+              3
+            </div>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white">Consultez et suivez</h3>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Consultez votre soignant, recevez votre ordonnance électronique prête à imprimer et échangez via la messagerie.
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         PETIT ESPACE DISCRET MÉDECIN ("Si vous êtes médecin, cliquez ici")
+         ========================================================================= -->
+    <section id="doctor-section" class="py-6 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 transition-colors">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+          <div class="flex items-center gap-3 text-center sm:text-left">
+            <div class="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center flex-shrink-0 border border-sky-200 dark:border-sky-800">
+              <i class="fa-solid fa-user-doctor text-base"></i>
+            </div>
+            <div>
+              <p class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                Vous êtes médecin ?
+              </p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Accédez à votre espace praticien pour gérer votre cabinet et vos patients.
+              </p>
+            </div>
+          </div>
+
+          <a 
+            href="medecin.html" 
+            class="inline-flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-sm transition whitespace-nowrap flex-shrink-0">
+            <span>Si vous êtes médecin, cliquez ici</span>
+            <i class="fa-solid fa-arrow-right text-[11px]"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-8 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      
+      <!-- Logo & Legal -->
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 overflow-hidden flex-shrink-0">
+          <img src="logo.png" alt="MEDOC" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <span class="font-extrabold text-sm text-blue-600 dark:text-blue-400">MEDOC</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400"> — Portail Patient & Médical National d'Algérie</span>
+        </div>
+      </div>
+
+      <!-- Links -->
+      <div class="flex items-center gap-6 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <a href="patient.html" class="hover:text-emerald-600 transition font-bold text-emerald-600 dark:text-emerald-400">Espace Patient</a>
+        <a href="medecin.html" class="hover:text-sky-600 transition">Espace Médecin</a>
+        <a href="admin.html" class="hover:text-slate-700 dark:hover:text-slate-200 transition">Administration</a>
+      </div>
+
+      <!-- Copyright -->
+      <div class="text-[11px] text-slate-400">
+        © 2026 MEDOC. Tous droits réservés.
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Portal Vue 3 Logic -->
+<script>
+  const { createApp } = Vue;
+
+  createApp({
+    data() {
+      return {
+        darkMode: localStorage.getItem('medidoc_dark_mode') === 'true',
+        deferredPrompt: null,
+        canInstall: false,
+        searchQuery: '',
+        selectedWilaya: '',
+        filterTeleconsult: false,
+        popularSpecialties: [
+          { name: 'Médecine Générale', icon: 'fa-solid fa-stethoscope' },
+          { name: 'Pédiatrie', icon: 'fa-solid fa-baby' },
+          { name: 'Cardiologie', icon: 'fa-solid fa-heart-pulse' },
+          { name: 'Gynécologie', icon: 'fa-solid fa-venus' },
+          { name: 'Dermatologie', icon: 'fa-solid fa-hand-dots' },
+          { name: 'Ophtalmologie', icon: 'fa-solid fa-eye' },
+          { name: 'Dentiste', icon: 'fa-solid fa-tooth' },
+          { name: 'Radiologie', icon: 'fa-solid fa-x-ray' }
+        ],
+        wilayas: [
+          { code: '01', name: 'Adrar' },
+          { code: '02', name: 'Chlef' },
+          { code: '03', name: 'Laghouat' },
+          { code: '04', name: 'Oum El Bouaghi' },
+          { code: '05', name: 'Batna' },
+          { code: '06', name: 'Béjaïa' },
+          { code: '07', name: 'Biskra' },
+          { code: '08', name: 'Béchar' },
+          { code: '09', name: 'Blida' },
+          { code: '10', name: 'Bouira' },
+          { code: '11', name: 'Tamanrasset' },
+          { code: '12', name: 'Tébessa' },
+          { code: '13', name: 'Tlemcen' },
+          { code: '14', name: 'Tiaret' },
+          { code: '15', name: 'Tizi Ouzou' },
+          { code: '16', name: 'Alger' },
+          { code: '17', name: 'Djelfa' },
+          { code: '18', name: 'Jijel' },
+          { code: '19', name: 'Sétif' },
+          { code: '20', name: 'Saïda' },
+          { code: '21', name: 'Skikda' },
+          { code: '22', name: 'Sidi Bel Abbès' },
+          { code: '23', name: 'Annaba' },
+          { code: '24', name: 'Guelma' },
+          { code: '25', name: 'Constantine' },
+          { code: '26', name: 'Médéa' },
+          { code: '27', name: 'Mostaganem' },
+          { code: '28', name: "M'Sila" },
+          { code: '29', name: 'Mascara' },
+          { code: '30', name: 'Ouargla' },
+          { code: '31', name: 'Oran' },
+          { code: '32', name: 'El Bayadh' },
+          { code: '33', name: 'Illizi' },
+          { code: '34', name: 'Bordj Bou Arréridj' },
+          { code: '35', name: 'Boumerdès' },
+          { code: '36', name: 'El Tarf' },
+          { code: '37', name: 'Tindouf' },
+          { code: '38', name: 'Tissemsilt' },
+          { code: '39', name: 'El Oued' },
+          { code: '40', name: 'Khenchela' },
+          { code: '41', name: 'Souk Ahras' },
+          { code: '42', name: 'Tipaza' },
+          { code: '43', name: 'Mila' },
+          { code: '44', name: 'Aïn Defla' },
+          { code: '45', name: 'Naâma' },
+          { code: '46', name: 'Aïn Témouchent' },
+          { code: '47', name: 'Ghardaïa' },
+          { code: '48', name: 'Relizane' },
+          { code: '49', name: 'Timimoun' },
+          { code: '50', name: 'Bordj Badji Mokhtar' },
+          { code: '51', name: 'Ouled Djellal' },
+          { code: '52', name: 'Béni Abbès' },
+          { code: '53', name: 'In Salah' },
+          { code: '54', name: 'In Guezzam' },
+          { code: '55', name: 'Touggourt' },
+          { code: '56', name: 'Djanet' },
+          { code: '57', name: "El M'Ghair" },
+          { code: '58', name: 'El Menia' }
+        ]
+      };
+    },
+    mounted() {
+      this.applyDarkMode();
+
+      // Listen for PWA install prompt
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this.deferredPrompt = e;
+        this.canInstall = true;
+      });
+
+      window.addEventListener('appinstalled', () => {
+        this.canInstall = false;
+        this.deferredPrompt = null;
+        console.log('MEDOC application successfully installed');
+      });
+    },
+    methods: {
+      performSearch() {
+        const params = new URLSearchParams();
+        params.set('tab', 'doctors');
+        if (this.searchQuery.trim()) {
+          params.set('search', this.searchQuery.trim());
+        }
+        if (this.selectedWilaya) {
+          params.set('wilaya', this.selectedWilaya);
+        }
+        if (this.filterTeleconsult) {
+          params.set('teleconsult', '1');
+        }
+        window.location.href = `patient.html?${params.toString()}`;
+      },
+      searchBySpecialty(specialtyName) {
+        const params = new URLSearchParams();
+        params.set('tab', 'doctors');
+        params.set('specialty', specialtyName);
+        window.location.href = `patient.html?${params.toString()}`;
+      },
+      async installPWA() {
+        if (!this.deferredPrompt) return;
+        this.deferredPrompt.prompt();
+        const { outcome } = await this.deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          console.log('User accepted MEDOC installation');
+        }
+        this.deferredPrompt = null;
+        this.canInstall = false;
+      },
+      toggleDarkMode() {
+        this.darkMode = !this.darkMode;
+        localStorage.setItem('medidoc_dark_mode', this.darkMode);
+        this.applyDarkMode();
+      },
+      applyDarkMode() {
+        if (this.darkMode) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+    }
+  }).mount('#portal-app');
+</script>
+
+<!-- Service Worker Registration for PWA -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('MEDOC Service Worker registered:', reg.scope))
+        .catch(err => console.error('MEDOC Service Worker registration failed:', err));
+    });
+  }
+</script>
+
+</body>
+</html>
+
+{% endverbatim %}
