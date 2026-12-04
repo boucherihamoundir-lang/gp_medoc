@@ -13,6 +13,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['role'] = user.role
         token['first_name'] = user.first_name
         token['last_name'] = user.last_name
+        token['verification_status'] = user.verification_status
         return token
 
     def validate(self, attrs):
@@ -30,6 +31,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'phone': self.user.phone,
             'wilaya': self.user.wilaya,
             'avatar': self.user.avatar,
+            'verification_status': self.user.verification_status,
         }
         return data
 
@@ -41,8 +43,10 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'email', 'password', 'confirm_password',
-            'role', 'civility', 'first_name', 'last_name', 'phone', 'wilaya', 'avatar'
+            'role', 'civility', 'first_name', 'last_name', 'phone', 'wilaya', 'avatar',
+            'verification_status'
         ]
+        read_only_fields = ['id', 'verification_status']
 
     def validate(self, data):
         if data['password'] != data['confirm_password']:
@@ -51,7 +55,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop('confirm_password')
+        validated_data.pop('verification_status', None)
         password = validated_data.pop('password')
+        role = validated_data.get('role', 'patient')
+        # Un médecin nouvellement inscrit démarre obligatoirement en attente de validation Admin
+        validated_data['verification_status'] = 'pending' if role == 'doctor' else 'verified'
         user = User(**validated_data)
         user.set_password(password)
         user.save()
@@ -63,6 +71,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'role', 'civility',
             'first_name', 'last_name', 'phone', 'wilaya', 'avatar',
-            'created_at', 'updated_at'
+            'verification_status', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'username', 'role', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'username', 'role', 'verification_status', 'created_at', 'updated_at']

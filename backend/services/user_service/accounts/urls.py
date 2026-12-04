@@ -5,6 +5,7 @@ from .views import (
     RegisterView,
     ProfileView,
     UserListView,
+    AdminUserVerifyView,
     VerifyTokenView,
     AuthRootView
 )
@@ -16,5 +17,6 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', ProfileView.as_view(), name='profile'),
     path('users/', UserListView.as_view(), name='user_list'),
+    path('users/<int:pk>/verify/', AdminUserVerifyView.as_view(), name='admin_user_verify'),
     path('verify/', VerifyTokenView.as_view(), name='verify_token'),
 ]

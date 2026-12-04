@@ -23,6 +23,8 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
             'specialty', 'rpps', 'cabinet_name', 'address', 'wilaya', 'city',
             'phone_office', 'phone_emergency', 'email', 'avatar', 'bio',
             'teleconsultation_enabled', 'access_pmr', 'convention_sector',
-            'slot_duration', 'rating', 'review_count', 'tarifs', 'schedules',
-            'created_at', 'updated_at'
+            'slot_duration', 'rating', 'review_count',
+            'verification_status', 'verified_at',
+            'tarifs', 'schedules', 'created_at', 'updated_at'
         ]
+        read_only_fields = ['id', 'user_id', 'verification_status', 'verified_at', 'created_at', 'updated_at']

@@ -15,11 +15,23 @@ class User(AbstractUser):
         ('Mme', 'Madame (Mme)'),
     )
 
+    VERIFICATION_STATUS_CHOICES = (
+        ('pending', 'En attente'),
+        ('verified', 'Vérifié'),
+        ('rejected', 'Refusé'),
+    )
+
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='patient', db_index=True)
     civility = models.CharField(max_length=10, choices=CIVILITY_CHOICES, default='M.', blank=True)
     phone = models.CharField(max_length=30, blank=True)
     wilaya = models.CharField(max_length=100, blank=True)
     avatar = models.TextField(blank=True, default='')  # Base64 string ou URL personnalisée
+    verification_status = models.CharField(
+        max_length=20,
+        choices=VERIFICATION_STATUS_CHOICES,
+        default='pending',
+        db_index=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -1,6 +1,12 @@
 from django.db import models
 
 class DoctorProfile(models.Model):
+    VERIFICATION_STATUS_CHOICES = (
+        ('pending', 'En attente'),
+        ('verified', 'Vérifié'),
+        ('rejected', 'Refusé'),
+    )
+
     user_id = models.IntegerField(unique=True, db_index=True)
     civility = models.CharField(max_length=20, default='Dr.')
     first_name = models.CharField(max_length=100)
@@ -22,6 +28,13 @@ class DoctorProfile(models.Model):
     slot_duration = models.IntegerField(default=20) # en minutes
     rating = models.FloatField(default=4.9)
     review_count = models.IntegerField(default=18)
+    verification_status = models.CharField(
+        max_length=20,
+        choices=VERIFICATION_STATUS_CHOICES,
+        default='pending',
+        db_index=True,
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

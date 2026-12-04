@@ -427,7 +427,7 @@ const app = createApp({
         doctor.value.idCardPhoto = dataUrl;
         doctor.value.verificationStatus = 'pending';
         saveDoctorDataLocally();
-        syncProfileToFirebase();
+        syncProfileToFirebase({ includeVerificationStatus: true });
         notify("Pièce d'identité mise à jour", "Document soumis pour validation administrative.", "success");
       });
     };
@@ -440,7 +440,7 @@ const app = createApp({
         if (!doctor.value.avatar) doctor.value.avatar = dataUrl;
         doctor.value.verificationStatus = 'pending';
         saveDoctorDataLocally();
-        syncProfileToFirebase();
+        syncProfileToFirebase({ includeVerificationStatus: true });
         notify("Selfie visage mis à jour", "Photo enregistrée et soumise pour validation.", "success");
       });
     };
@@ -956,9 +956,9 @@ const app = createApp({
                 if (user.email && !doctor.value.email) doctor.value.email = user.email;
                 isAuthenticated.value = true;
                 localStorage.setItem('medidoc_auth', 'true');
+                await loadDataFromFirebase();
                 saveDoctorDataLocally();
                 await syncProfileToFirebase();
-                loadDataFromFirebase();
                 listenToConversationsInFirestore();
                 listenToPatientsInFirestore();
                 listenToAppointmentsInFirestore();
@@ -984,14 +984,14 @@ const app = createApp({
       notify('Firebase déconnecté', 'L\'application fonctionne en mode local.', 'info');
     };
 
-    const syncProfileToFirebase = async () => {
+    const syncProfileToFirebase = async (options = {}) => {
       if (!window.db) return;
       try {
         const uid = firebase.auth().currentUser?.uid || doctor.value.id;
         if (!uid) return;
 
-        // Écrire dans /users/{uid} (nouveau schéma)
-        await window.db.collection('users').doc(uid).set({
+        // Écrire dans /users/{uid} (nouveau schéma) sans écraser verificationStatus sauf demande explicite
+        const payload = {
           uid,
           name: `${doctor.value.civility || 'Dr.'} ${doctor.value.firstName || ''} ${doctor.value.lastName || ''}`.trim(),
           email: doctor.value.email || '',
@@ -1011,9 +1011,14 @@ const app = createApp({
           identityCardNumber: doctor.value.identityCardNumber || '',
           idCardPhoto: doctor.value.idCardPhoto || '',
           selfiePhoto: doctor.value.selfiePhoto || '',
-          verificationStatus: doctor.value.verificationStatus || 'pending',
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        };
+
+        if (options && options.includeVerificationStatus) {
+          payload.verificationStatus = doctor.value.verificationStatus || 'pending';
+        }
+
+        await window.db.collection('users').doc(uid).set(payload, { merge: true });
 
         console.log('Profil médecin synchronisé avec /users/ :', uid);
       } catch (err) {
@@ -1026,7 +1031,8 @@ const app = createApp({
       if (!window.db) return;
       try {
         const currentUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
-        if (!currentUser) return;
+        const targetUid = currentUser?.uid || doctor.value.id;
+        if (!targetUid) return;
 
         if (doctorProfileUnsubscribe) {
           doctorProfileUnsubscribe();
@@ -1035,12 +1041,15 @@ const app = createApp({
 
         return new Promise((resolve) => {
           let isFirst = true;
-          doctorProfileUnsubscribe = window.db.collection('users').doc(currentUser.uid).onSnapshot((docRef) => {
+          doctorProfileUnsubscribe = window.db.collection('users').doc(targetUid).onSnapshot((docRef) => {
             if (docRef && docRef.exists) {
               const d = docRef.data();
               const prevVerification = doctor.value.verificationStatus;
+              if (!d.verificationStatus) {
+                d.verificationStatus = 'pending';
+              }
 
-              doctor.value = { ...doctor.value, ...d, id: currentUser.uid };
+              doctor.value = { ...doctor.value, ...d, id: targetUid };
               if (doctor.value.theme) theme.value = doctor.value.theme;
               if (doctor.value.darkMode !== undefined) darkMode.value = doctor.value.darkMode;
 
@@ -1054,6 +1063,9 @@ const app = createApp({
               }
 
               saveDoctorDataLocally();
+            } else if (isFirst) {
+              doctor.value.verificationStatus = doctor.value.verificationStatus || 'pending';
+              syncProfileToFirebase({ includeVerificationStatus: true });
             }
             if (isFirst) {
               isFirst = false;
@@ -1264,6 +1276,11 @@ const app = createApp({
         if (verified) {
           // Si inscription, enregistrer les nouvelles coordonnées du médecin
           if (isSignupFlow.value && authSignupForm.value.firstName && authSignupForm.value.lastName) {
+            if (!doctor.value.id) {
+              doctor.value.id = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
+                ? firebase.auth().currentUser.uid
+                : ('doc-' + Date.now());
+            }
             doctor.value.civility = authSignupForm.value.civility || 'Dr.';
             doctor.value.firstName = authSignupForm.value.firstName;
             doctor.value.lastName = authSignupForm.value.lastName;
@@ -1290,7 +1307,8 @@ const app = createApp({
 
             // Synchroniser avec Firestore si connecté
             if (firebaseConnected.value && window.db) {
-              syncProfileToFirebase();
+              await syncProfileToFirebase({ includeVerificationStatus: true });
+              await loadDataFromFirebase();
             }
           }
 
@@ -1361,13 +1379,14 @@ const app = createApp({
                 displayName: fullName
               });
             }
-            // Save user profile directly into Firestore under their UID with designated role
+            // Save user profile directly into Firestore under their UID with designated role and pending status
             if (window.db) {
               await window.db.collection('users').doc(userCred.user.uid).set({
                 uid: userCred.user.uid,
                 name: fullName,
                 email: email,
                 role: 'doctor',
+                verificationStatus: 'pending',
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
               }, { merge: true });
             }
@@ -1400,7 +1419,8 @@ const app = createApp({
 
         saveDoctorDataLocally();
         if (firebaseConnected.value && window.db) {
-          await syncProfileToFirebase(); // syncProfileToFirebase now writes to /users/{uid}
+          await syncProfileToFirebase({ includeVerificationStatus: true }); // syncProfileToFirebase writes to /users/{uid}
+          await loadDataFromFirebase();
           listenToConversationsInFirestore();
         }
 
@@ -1447,6 +1467,7 @@ const app = createApp({
           if (userCred.user) {
             const uid = userCred.user.uid;
             // Vérification stricte du rôle : refuser si c'est un compte patient (via /users)
+            let hasRemoteProfile = false;
             if (window.db) {
               try {
                 const userSnap = await window.db.collection('users').doc(uid).get();
@@ -1454,11 +1475,24 @@ const app = createApp({
                   await firebase.auth().signOut();
                   throw new Error("Ce compte est un compte PATIENT. Veuillez vous connecter depuis l'Espace Patient.");
                 }
+                if (userSnap.exists) {
+                  hasRemoteProfile = true;
+                  const remoteData = userSnap.data();
+                  doctor.value = {
+                    ...doctor.value,
+                    ...remoteData,
+                    id: uid,
+                    verificationStatus: remoteData.verificationStatus || 'pending'
+                  };
+                }
               } catch (checkErr) {
                 if (checkErr.message.includes('PATIENT')) throw checkErr;
               }
             }
             doctor.value.id = uid;
+            if (!hasRemoteProfile) {
+              doctor.value.verificationStatus = 'pending';
+            }
           }
         }
 
@@ -1468,8 +1502,8 @@ const app = createApp({
         saveDoctorDataLocally();
 
         if (firebaseConnected.value && window.db) {
-          await syncProfileToFirebase();
           await loadDataFromFirebase();
+          await syncProfileToFirebase();
           listenToConversationsInFirestore();
           listenToPatientsInFirestore();
           listenToAppointmentsInFirestore();

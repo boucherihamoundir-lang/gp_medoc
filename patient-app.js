@@ -139,6 +139,8 @@ const patientApp = createApp({
       const wil = doctorWilayaFilter.value.trim().toLowerCase();
 
       return doctorsCatalog.value.filter(doc => {
+        if (!doc || doc.verificationStatus !== 'verified') return false;
+
         const matchesQuery = !q || 
           doc.name.toLowerCase().includes(q) || 
           (doc.specialty && doc.specialty.toLowerCase().includes(q)) || 
@@ -426,11 +428,13 @@ const patientApp = createApp({
           }
           console.log('Firebase Firestore connecté dans l\'espace patient !');
 
-          // 1. Écouter les médecins en temps réel depuis /users (role == 'doctor')
+          // 1. Écouter les médecins en temps réel depuis /users (role == 'doctor' et approuvés uniquement)
           window.db.collection('users').where('role', '==', 'doctor').onSnapshot(snapshot => {
             const remoteDocs = [];
             snapshot.forEach(docSnap => {
               const data = docSnap.data();
+              // Seuls les médecins approuvés par l'administrateur ('verified') sont visibles aux patients
+              if (data.verificationStatus !== 'verified') return;
               remoteDocs.push({
                 id: docSnap.id,
                 name: data.name || `${data.civility || 'Dr.'} ${data.firstName || ''} ${data.lastName || ''}`.trim(),
@@ -444,7 +448,7 @@ const patientApp = createApp({
                 email: data.email || '',
                 avatar: data.avatar || '',
                 teleconsultation: data.teleconsultation !== false,
-                verificationStatus: data.verificationStatus || 'pending',
+                verificationStatus: 'verified',
                 about: data.bio || ''
               });
             });
@@ -625,27 +629,32 @@ const patientApp = createApp({
       }
     };
 
-    // --- CHARGER L'ANNUAIRE DES VRAIS MÉDECINS CRÉÉS EN BASE ---
+    // --- CHARGER L'ANNUAIRE DES VRAIS MÉDECINS APPROUVÉS EN BASE ---
     const loadDoctorsDirectory = () => {
-      const list = [];
+      let list = [];
 
-      // 1. Charger depuis le répertoire local partagé
+      // 1. Charger depuis le répertoire local partagé (uniquement les médecins validés)
       const sharedDir = localStorage.getItem('medidoc_doctors_directory');
       if (sharedDir) {
         try {
           const parsed = JSON.parse(sharedDir);
-          if (Array.isArray(parsed)) list.push(...parsed);
+          if (Array.isArray(parsed)) {
+            list.push(...parsed.filter(d => d && d.verificationStatus === 'verified'));
+          }
         } catch (e) {}
       }
 
-      // 2. Vérifier si un médecin a créé son profil dans medecin.html
+      // 2. Vérifier le profil local du médecin (ne l'exposer aux patients que s'il est 'verified')
       const doctorProfile = localStorage.getItem('medidoc_doctor_profile');
       if (doctorProfile) {
         try {
           const doc = JSON.parse(doctorProfile);
-          if (doc.lastName) {
+          const docId = doc.id || 'doc-doctor-portal';
+          const isApproved = doc.verificationStatus === 'verified';
+
+          if (doc.lastName && isApproved) {
             const doctorObj = {
-              id: doc.id || 'doc-doctor-portal',
+              id: docId,
               name: `${doc.civility || 'Dr.'} ${doc.firstName || ''} ${doc.lastName || ''}`.trim(),
               civility: doc.civility || 'Dr.',
               firstName: doc.firstName || '',
@@ -660,22 +669,25 @@ const patientApp = createApp({
               avatar: doc.avatar || '',
               teleconsultation: doc.teleconsultationEnabled !== false,
               identityCardNumber: doc.identityCardNumber || '',
+              verificationStatus: 'verified',
               about: doc.bio || `Cabinet de consultation médicale du Dr. ${doc.lastName}`
             };
 
-            const existingIdx = list.findIndex(d => d.id === doctorObj.id || d.email === doctorObj.email);
+            const existingIdx = list.findIndex(d => d.id === doctorObj.id || (doctorObj.email && d.email === doctorObj.email));
             if (existingIdx >= 0) list[existingIdx] = doctorObj;
             else list.unshift(doctorObj);
+          } else {
+            // Exclure tout médecin pending/rejected si une entrée existait dans la liste locale
+            list = list.filter(d => d.id !== docId && (!doc.email || d.email !== doc.email));
           }
         } catch (e) {}
       }
 
+      list = list.filter(d => d && d.verificationStatus === 'verified');
 
-      // Si aucun médecin réel n'est encore enregistré en base, laisser la liste vide.
-      // Les patients verront un message leur invitant à revenir une fois un médecin inscrit.
-
+      // Si aucun médecin approuvé n'est encore disponible, laisser la liste vide.
       doctorsCatalog.value = list;
-      if (list.length > 0 && (!doctorReferent.value || !doctorReferent.value.id || doctorReferent.value.id === 'doc-default')) {
+      if (list.length > 0 && (!doctorReferent.value || !doctorReferent.value.id || !list.some(d => d.id === doctorReferent.value.id))) {
         doctorReferent.value = list[0];
       } else if (list.length === 0) {
         doctorReferent.value = null;
@@ -684,6 +696,10 @@ const patientApp = createApp({
 
     // --- ACTIONS MÉDECINS & CATALOGUE ---
     const openBookingForDoctor = (doc) => {
+      if (!doc || doc.verificationStatus !== 'verified') {
+        notify('Praticien non disponible', 'Ce médecin n\'a pas encore été approuvé par l\'administrateur.', 'warning');
+        return;
+      }
       bookingForm.value.doctorId = doc.id;
       bookingForm.value.doctorName = doc.name;
       bookingForm.value.doctorSpecialty = doc.specialty;
@@ -692,6 +708,10 @@ const patientApp = createApp({
     };
 
     const startChatWithDoctor = (doc) => {
+      if (!doc || doc.verificationStatus !== 'verified') {
+        notify('Praticien non disponible', 'Ce médecin n\'a pas encore été approuvé par l\'administrateur.', 'warning');
+        return;
+      }
       doctorReferent.value = doc;
       uploadForm.value.doctor = doc.name;
       activeTab.value = 'chat';
@@ -700,6 +720,10 @@ const patientApp = createApp({
     };
 
     const viewDoctorDetails = (doc) => {
+      if (!doc || doc.verificationStatus !== 'verified') {
+        notify('Praticien non disponible', 'Ce médecin n\'a pas encore été approuvé par l\'administrateur.', 'warning');
+        return;
+      }
       selectedDoctorForDetails.value = doc;
     };
 

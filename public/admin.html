@@ -502,6 +502,18 @@
               verifiedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
             doctor.verificationStatus = newStatus;
+
+            // Synchroniser également le cache local s'il correspond au même praticien
+            try {
+              const localDoc = localStorage.getItem('medidoc_doctor_profile');
+              if (localDoc) {
+                const parsed = JSON.parse(localDoc);
+                if (parsed.id === doctor.id || (doctor.email && parsed.email === doctor.email)) {
+                  parsed.verificationStatus = newStatus;
+                  localStorage.setItem('medidoc_doctor_profile', JSON.stringify(parsed));
+                }
+              }
+            } catch (localErr) {}
           } catch (err) {
             console.error('Erreur mise à jour statut:', err);
             alert('Erreur lors de la mise à jour: ' + err.message);

@@ -142,20 +142,20 @@
             <img v-if="doctor.avatar" :src="doctor.avatar" :alt="doctor.lastName" class="w-full h-full object-cover">
             <div v-else class="w-full h-full bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white font-black text-lg">{{ (doctor.firstName||'D')[0] }}{{ (doctor.lastName||'R')[0] }}</div>
           </div>
-          <div class="hidden xl:block text-left">
+          <div class="hidden sm:block text-left">
             <div class="text-xs font-bold leading-tight flex items-center gap-1.5">
-              <span>{{ doctor.civility }} {{ doctor.firstName }} {{ doctor.lastName }}</span>
-              <span v-if="doctor.verificationStatus === 'verified'" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" title="Identité vérifiée (CNI & Selfie)">
+              <span class="hidden xl:inline">{{ doctor.civility }} {{ doctor.firstName }} {{ doctor.lastName }}</span>
+              <span v-if="doctor.verificationStatus === 'verified'" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" title="Votre compte a été approuvé">
                 <i class="fa-solid fa-circle-check mr-0.5"></i> Vérifié
               </span>
-              <span v-else-if="doctor.verificationStatus === 'rejected'" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300" title="Vérification refusée - Veuillez renouveler vos documents">
+              <span v-else-if="doctor.verificationStatus === 'rejected'" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300" title="Votre inscription a été refusée">
                 <i class="fa-solid fa-circle-xmark mr-0.5"></i> Refusé
               </span>
-              <span v-else class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" title="Vérification CNI & Selfie en cours">
+              <span v-else class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" title="Votre compte est en attente d'approbation par l'administrateur">
                 <i class="fa-solid fa-clock mr-0.5"></i> En attente
               </span>
             </div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[130px]">{{ doctor.specialty }}</div>
+            <div class="hidden xl:block text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[130px]">{{ doctor.specialty }}</div>
           </div>
           <!-- Bouton Déconnexion -->
           <button 
@@ -795,7 +795,74 @@
     </aside>
 
     <!-- ==================== MAIN PANELS CONTAINER ==================== -->
-    <main class="flex-1 min-w-0">
+    <main class="flex-1 min-w-0 space-y-4">
+
+      <!-- ==================== VERIFICATION STATUS BANNER (PENDING / VERIFIED / REJECTED) ==================== -->
+      <div
+        v-if="doctor.verificationStatus === 'verified'"
+        class="rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-circle-check text-base"></i>
+          </div>
+          <div>
+            <p class="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+              Statut : Compte approuvé (Vérifié)
+            </p>
+            <p class="text-[11px] text-emerald-700 dark:text-emerald-300">
+              Votre compte a été approuvé par l'administrateur. Votre profil est visible par les patients.
+            </p>
+          </div>
+        </div>
+        <span class="self-start sm:self-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-600 text-white whitespace-nowrap">
+          Visible aux patients
+        </span>
+      </div>
+
+      <div
+        v-else-if="doctor.verificationStatus === 'rejected'"
+        class="rounded-2xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/95 dark:bg-rose-950/40 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-circle-xmark text-base"></i>
+          </div>
+          <div>
+            <p class="text-xs font-extrabold text-rose-900 dark:text-rose-200">
+              Statut : Inscription refusée
+            </p>
+            <p class="text-[11px] text-rose-700 dark:text-rose-300">
+              Votre inscription a été refusée par l'administrateur. Votre profil reste invisible aux patients. Veuillez mettre à jour vos pièces justificatives.
+            </p>
+          </div>
+        </div>
+        <button
+          @click="activeTab = 'profile'"
+          class="self-start sm:self-center px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i>
+          <span>Mettre à jour mes documents</span>
+        </button>
+      </div>
+
+      <div
+        v-else
+        class="rounded-2xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/95 dark:bg-amber-950/40 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-clock text-base"></i>
+          </div>
+          <div>
+            <p class="text-xs font-extrabold text-amber-900 dark:text-amber-200">
+              Statut : En attente d'approbation
+            </p>
+            <p class="text-[11px] text-amber-800 dark:text-amber-300">
+              Votre compte est en attente d'approbation par l'administrateur. Tant qu'il n'est pas validé, il reste masqué aux patients.
+            </p>
+          </div>
+        </div>
+        <span class="self-start sm:self-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200 whitespace-nowrap">
+          Masqué aux patients
+        </span>
+      </div>
 
       <!-- ========================================================================= -->
       <!-- VIEW 1: AGENDA & RENDEZ-VOUS DES PATIENTS                                 -->
