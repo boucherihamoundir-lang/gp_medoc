@@ -1,0 +1,47 @@
+{
+  "hosting": {
+    "site": "drzone-ad80f",
+    "public": "public",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js|css|json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/admin",
+        "destination": "/admin.html"
+      },
+      {
+        "source": "/medecin",
+        "destination": "/medecin.html"
+      },
+      {
+        "source": "/doctor",
+        "destination": "/doctor.html"
+      },
+      {
+        "source": "/patient",
+        "destination": "/patient.html"
+      }
+    ]
+  },
+  "firestore": [
+    {
+      "database": "default",
+      "rules": "firestore.rules"
+    }
+  ]
+}

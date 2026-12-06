@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEDOC - Administration & Validation des comptes</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  
+  <!-- Firebase Config -->
+  <script src="firebase-config.js"></script>
+
+  <style>
+    [v-cloak] { display: none !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-full flex flex-col font-sans">
+  <div id="admin-app" v-cloak class="flex-1 flex flex-col">
+    
+    <!-- Admin authentication screen -->
+    <div v-if="!isAdminUnlocked" class="flex-1 flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-sm w-full p-7 text-center space-y-5">
+        <div class="w-16 h-16 mx-auto bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 text-2xl shadow-sm">
+          <i class="fa-solid fa-user-shield"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-black text-slate-900">MEDOC Admin</h1>
+          <p class="text-xs text-slate-500 mt-1">Validation des inscriptions des patients et des médecins. Compte requis avec le rôle Firebase admin.</p>
+        </div>
+
+        <form @submit.prevent="unlockAdmin" class="space-y-4">
+          <div>
+            <label for="admin-email" class="block text-xs font-bold text-slate-600 text-left mb-1.5">Email administrateur</label>
+            <input id="admin-email" type="email" v-model="adminEmail" required autocomplete="username" placeholder="admin@medoc.dz"
+              class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+          </div>
+          <div>
+            <label for="admin-password" class="block text-xs font-bold text-slate-600 text-left mb-1.5">Mot de passe Firebase</label>
+            <input id="admin-password" type="password" v-model="adminPassword" required autocomplete="current-password" placeholder="Mot de passe"
+              class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+          </div>
+          <p v-if="authError" class="text-xs text-rose-600 font-semibold text-left">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ authError }}
+          </p>
+
+          <button 
+            type="submit" 
+            :disabled="isAuthenticating"
+            class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60">
+            <span>{{ isAuthenticating ? 'Vérification...' : 'Accéder au panneau' }}</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div v-else class="flex-1 flex flex-col">
+      <!-- Top Navigation -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-black text-lg shadow-sm">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base font-black text-slate-900 leading-tight">DrZone Admin</h1>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Console KYC</span>
+              </div>
+              <p class="text-[11px] text-slate-500">Demandes d'inscription en temps réel</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <!-- Refresh Button -->
+            <button 
+              @click="fetchAccounts"
+              class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-rotate" :class="{ 'fa-spin': isLoading }"></i>
+              <span class="hidden sm:inline">Actualiser</span>
+            </button>
+
+            <!-- Links to portals -->
+            <a href="/medecin" target="_blank" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-user-doctor text-emerald-600"></i>
+              <span class="hidden sm:inline">Portail Médecin</span>
+            </a>
+
+            <!-- Lock / Logout -->
+            <button 
+              @click="lockAdmin" 
+              class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-100 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              <span class="hidden sm:inline">Verrouiller</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
+        
+        <!-- Stats Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-slate-500 uppercase tracking-wide">Total Médecins</p>
+              <h3 class="text-2xl font-black text-slate-900 mt-1">{{ countByRole('doctor') }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-user-doctor"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-sky-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-sky-600 uppercase tracking-wide">Total Patients</p>
+              <h3 class="text-2xl font-black text-sky-700 mt-1">{{ countByRole('patient') }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-hospital-user"></i>
+            </div>
+          </div>
+
+          <div @click="filterStatus = 'pending'" class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-amber-400 transition" :class="{'ring-2 ring-amber-400': filterStatus === 'pending'}">
+            <div>
+              <p class="text-xs font-bold text-amber-600 uppercase tracking-wide">En attente (KYC)</p>
+              <h3 class="text-2xl font-black text-amber-700 mt-1">{{ countByStatus('pending') }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-clock"></i>
+            </div>
+          </div>
+
+          <div @click="filterStatus = 'verified'" class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" :class="{'ring-2 ring-emerald-400': filterStatus === 'verified'}">
+            <div>
+              <p class="text-xs font-bold text-emerald-600 uppercase tracking-wide">Comptes Validés</p>
+              <h3 class="text-2xl font-black text-emerald-700 mt-1">{{ countByStatus('verified') }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+          </div>
+
+          <div @click="filterStatus = 'rejected'" class="bg-white p-5 rounded-2xl border border-rose-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-rose-400 transition" :class="{'ring-2 ring-rose-400': filterStatus === 'rejected'}">
+            <div>
+              <p class="text-xs font-bold text-rose-600 uppercase tracking-wide">Refusés</p>
+              <h3 class="text-2xl font-black text-rose-700 mt-1">{{ countByStatus('rejected') }}</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-circle-xmark"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              @click="filterStatus = 'all'" 
+              :class="filterStatus === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition">
+              Tous ({{ accounts.length }})
+            </button>
+            <button 
+              @click="filterStatus = 'pending'" 
+              :class="filterStatus === 'pending' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-clock text-[10px]"></i>
+              <span>En attente ({{ countByStatus('pending') }})</span>
+            </button>
+            <button 
+              @click="filterStatus = 'verified'" 
+              :class="filterStatus === 'verified' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-check text-[10px]"></i>
+              <span>Validés ({{ countByStatus('verified') }})</span>
+            </button>
+            <button 
+              @click="filterStatus = 'rejected'" 
+              :class="filterStatus === 'rejected' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-xmark text-[10px]"></i>
+              <span>Refusés ({{ countByStatus('rejected') }})</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              v-for="role in [{ value: 'all', label: 'Tous les rôles' }, { value: 'doctor', label: 'Médecins' }, { value: 'patient', label: 'Patients' }]"
+              :key="role.value"
+              @click="filterRole = role.value"
+              :class="filterRole === role.value ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition">
+              {{ role.label }}
+            </button>
+          </div>
+
+          <!-- Search box -->
+          <div class="relative w-full sm:w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input 
+              type="text" 
+              v-model="searchQuery" 
+              placeholder="Rechercher par nom, email, CNI..."
+              class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+        </div>
+
+        <!-- Doctors List -->
+        <div v-if="filteredDoctors.length > 0" class="space-y-4">
+          <div 
+            v-for="doc in filteredDoctors" 
+            :key="doc.id" 
+            class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition space-y-4">
+            
+            <!-- Doctor Header Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl overflow-hidden ring-2 ring-slate-100 bg-slate-100 flex-shrink-0">
+                  <img v-if="doc.avatar" :src="doc.avatar" class="w-full h-full object-cover">
+                  <div v-else class="w-full h-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-black text-xl">
+                    {{ (doc.name || 'D')[0] }}
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-bold text-slate-900">{{ doc.role === 'doctor' ? (doc.civility || 'Dr.') : (doc.civility || '') }} {{ doc.firstName }} {{ doc.lastName }}</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">
+                      {{ doc.role === 'patient' ? 'Patient' : 'Médecin' }}
+                    </span>
+                    <!-- Status Badge -->
+                    <span 
+                      v-if="doc.verificationStatus === 'verified'" 
+                      class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                      <i class="fa-solid fa-circle-check text-emerald-600"></i> Validé ✓
+                    </span>
+                    <span 
+                      v-else-if="doc.verificationStatus === 'rejected'" 
+                      class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 flex items-center gap-1">
+                      <i class="fa-solid fa-circle-xmark text-rose-600"></i> Refusé
+                    </span>
+                    <span 
+                      v-else 
+                      class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1">
+                      <i class="fa-solid fa-clock text-amber-600"></i> En attente de validation
+                    </span>
+                  </div>
+
+                  <p class="text-xs text-emerald-700 font-bold mt-0.5">{{ doc.role === 'doctor' ? (doc.specialty || 'Médecin') + ' • ' + (doc.cabinetName || 'Cabinet') : 'Demande de compte patient' }}</p>
+                  
+                  <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-500">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-envelope text-slate-400"></i> {{ doc.email || 'Email non renseigné' }}</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-phone text-slate-400"></i> {{ doc.phone || doc.phoneOffice || 'N/A' }}</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-location-dot text-slate-400"></i> Wilaya : <strong>{{ doc.wilaya || 'N/A' }}</strong> ({{ doc.city || 'Centre' }})</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-id-card text-slate-400"></i> N° CNI : <strong class="font-mono text-slate-700">{{ doc.identityCardNumber || 'Non renseigné' }}</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex items-center gap-2 flex-wrap">
+                <button 
+                  v-if="doc.verificationStatus !== 'verified'"
+                  @click="updateAccountStatus(doc, 'verified')"
+                  class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-check"></i>
+                  <span>Accepter & Valider</span>
+                </button>
+
+                <button 
+                  v-if="doc.verificationStatus !== 'rejected'"
+                  @click="updateAccountStatus(doc, 'rejected')"
+                  class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-xmark"></i>
+                  <span>Refuser</span>
+                </button>
+
+                <button 
+                  v-if="doc.verificationStatus !== 'pending'"
+                  @click="updateAccountStatus(doc, 'pending')"
+                  class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs rounded-xl transition"
+                  title="Remettre en attente">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- KYC Documents Preview Grid -->
+            <div v-if="doc.role === 'doctor'">
+              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-images text-emerald-600"></i>
+                <span>Pièces Justificatives Téléversées</span>
+              </h4>
+
+              <div v-if="doc.role === 'doctor'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- ID Card Image Card -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                      <i class="fa-solid fa-id-card text-sky-600"></i> Carte d'Identité / Passeport
+                    </span>
+                    <span v-if="doc.idCardPhoto" class="text-[10px] text-emerald-600 font-bold">Fournie ✓</span>
+                    <span v-else class="text-[10px] text-slate-400">Non fournie</span>
+                  </div>
+
+                  <div 
+                    class="h-48 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden flex items-center justify-center relative group cursor-pointer"
+                    @click="doc.idCardPhoto && openImageZoom(doc.idCardPhoto, 'Carte d\'Identité - ' + (doc.name || 'Médecin'))">
+                    <img 
+                      v-if="doc.idCardPhoto" 
+                      :src="doc.idCardPhoto" 
+                      alt="Carte d'Identité" 
+                      class="w-full h-full object-contain bg-slate-900 group-hover:scale-105 transition duration-200">
+                    <div v-else class="text-center p-4 text-slate-400">
+                      <i class="fa-solid fa-id-card text-3xl mb-1.5 opacity-40"></i>
+                      <p class="text-xs font-semibold">Aucune image</p>
+                    </div>
+
+                    <div v-if="doc.idCardPhoto" class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <span class="px-3 py-1.5 bg-white/90 text-slate-900 font-bold text-xs rounded-lg shadow flex items-center gap-1">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i> Agrandir
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Selfie Image Card -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                      <i class="fa-solid fa-camera text-teal-600"></i> Selfie Visage
+                    </span>
+                    <span v-if="doc.selfiePhoto" class="text-[10px] text-emerald-600 font-bold">Fourni ✓</span>
+                    <span v-else class="text-[10px] text-slate-400">Non fourni</span>
+                  </div>
+
+                  <div 
+                    class="h-48 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden flex items-center justify-center relative group cursor-pointer"
+                    @click="doc.selfiePhoto && openImageZoom(doc.selfiePhoto, 'Selfie Visage - ' + (doc.name || 'Médecin'))">
+                    <img 
+                      v-if="doc.selfiePhoto" 
+                      :src="doc.selfiePhoto" 
+                      alt="Selfie Visage" 
+                      class="w-full h-full object-contain bg-slate-900 group-hover:scale-105 transition duration-200">
+                    <div v-else class="text-center p-4 text-slate-400">
+                      <i class="fa-solid fa-camera text-3xl mb-1.5 opacity-40"></i>
+                      <p class="text-xs font-semibold">Aucune image</p>
+                    </div>
+
+                    <div v-if="doc.selfiePhoto" class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <span class="px-3 py-1.5 bg-white/90 text-slate-900 font-bold text-xs rounded-lg shadow flex items-center gap-1">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i> Agrandir
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
+              <p><strong>Date de naissance :</strong> {{ doc.birthDate || 'Non renseignée' }}</p>
+              <p><strong>Genre :</strong> {{ doc.gender || 'Non renseigné' }}</p>
+              <p><strong>Groupe sanguin :</strong> {{ doc.bloodGroup || 'Non renseigné' }}</p>
+              <p><strong>Wilaya :</strong> {{ doc.wilaya || 'Non renseignée' }}</p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div v-else class="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
+          <div class="w-16 h-16 mx-auto bg-slate-100 rounded-2xl flex items-center justify-center text-slate-400 text-2xl">
+            <i class="fa-solid fa-inbox"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Aucun compte trouvé</h3>
+          <p class="text-xs text-slate-500 max-w-sm mx-auto">
+            Aucun compte ne correspond à vos filtres actuels.
+          </p>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- Image Zoom Modal / Lightbox -->
+    <div 
+      v-if="zoomedImage" 
+      class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col p-4 sm:p-8"
+      @click.self="zoomedImage = null">
+      <div class="flex items-center justify-between text-white pb-4 max-w-5xl mx-auto w-full">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <i class="fa-solid fa-image text-emerald-400"></i>
+          <span>{{ zoomedImageTitle }}</span>
+        </h3>
+        <button 
+          @click="zoomedImage = null" 
+          class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 flex items-center justify-center max-w-5xl mx-auto w-full overflow-hidden">
+        <img 
+          :src="zoomedImage" 
+          :alt="zoomedImageTitle" 
+          class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain border border-white/10">
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const isAdminUnlocked = ref(false);
+        const adminEmail = ref('');
+        const adminPassword = ref('');
+        const authError = ref('');
+        const isAuthenticating = ref(false);
+
+        const accounts = ref([]);
+        const isLoading = ref(false);
+        const filterStatus = ref('all'); // 'all', 'pending', 'verified', 'rejected'
+        const filterRole = ref('all');
+        const searchQuery = ref('');
+        let accountsUnsubscribe = null;
+
+        // Lightbox
+        const zoomedImage = ref(null);
+        const zoomedImageTitle = ref('');
+
+        const unlockAdmin = async () => {
+          authError.value = '';
+          isAuthenticating.value = true;
+          try {
+            if (!firebase.auth || !window.firebaseConfig?.apiKey) {
+              throw new Error('Firebase Authentication n’est pas disponible.');
+            }
+            const credential = await firebase.auth().signInWithEmailAndPassword(adminEmail.value.trim(), adminPassword.value);
+            const token = await credential.user.getIdTokenResult(true);
+            if (token.claims.admin !== true) {
+              await firebase.auth().signOut();
+              throw new Error('Ce compte ne possède pas le rôle administrateur Firebase.');
+            }
+            isAdminUnlocked.value = true;
+            localStorage.setItem('drzone_admin_auth', 'true');
+            adminPassword.value = '';
+            initFirebaseAndListen();
+          } catch (err) {
+            console.error('Erreur authentification administrateur:', err);
+            authError.value = err.message || 'Authentification impossible.';
+          } finally {
+            isAuthenticating.value = false;
+          }
+        };
+
+        const lockAdmin = () => {
+          if (accountsUnsubscribe) {
+            accountsUnsubscribe();
+            accountsUnsubscribe = null;
+          }
+          accounts.value = [];
+          isAdminUnlocked.value = false;
+          localStorage.removeItem('drzone_admin_auth');
+          if (firebase.auth) firebase.auth().signOut().catch(err => console.error('Erreur déconnexion admin Firebase:', err));
+          adminPassword.value = '';
+        };
+
+        const openImageZoom = (imgSrc, title) => {
+          zoomedImage.value = imgSrc;
+          zoomedImageTitle.value = title;
+        };
+
+        const initFirebaseAndListen = () => {
+          if (!window.db) {
+            if (typeof window.getMedidocFirestore === 'function') {
+              window.db = window.getMedidocFirestore();
+            }
+          }
+
+          if (!window.db) {
+            setTimeout(initFirebaseAndListen, 500);
+            return;
+          }
+
+          isLoading.value = true;
+          if (accountsUnsubscribe) accountsUnsubscribe();
+          accountsUnsubscribe = window.db.collection('users').where('role', 'in', ['doctor', 'patient']).onSnapshot((snapshot) => {
+            isLoading.value = false;
+            if (!snapshot) return;
+            const list = [];
+            snapshot.forEach(docSnap => {
+              const d = docSnap.data();
+              list.push({
+                id: docSnap.id,
+                ...d
+              });
+            });
+            accounts.value = list;
+          }, (err) => {
+            isLoading.value = false;
+            console.error('Erreur écoute comptes Firestore:', err);
+          });
+        };
+
+        const fetchAccounts = () => {
+          initFirebaseAndListen();
+        };
+
+        const updateAccountStatus = async (account, newStatus) => {
+          if (!window.db) return;
+          try {
+            await window.db.collection('users').doc(account.id).update({
+              verificationStatus: newStatus,
+              reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              verificationNotification: newStatus === 'rejected'
+                ? 'Votre inscription a été refusée par l’administrateur. Contactez MEDOC pour plus d’informations.'
+                : firebase.firestore.FieldValue.delete(),
+              verifiedAt: newStatus === 'verified'
+                ? firebase.firestore.FieldValue.serverTimestamp()
+                : firebase.firestore.FieldValue.delete()
+            });
+            account.verificationStatus = newStatus;
+
+            if (account.role === 'doctor') {
+              const localDoc = localStorage.getItem('medidoc_doctor_profile');
+              if (localDoc) {
+                const parsed = JSON.parse(localDoc);
+                if (parsed.id === account.id || (account.email && parsed.email === account.email)) {
+                  parsed.verificationStatus = newStatus;
+                  localStorage.setItem('medidoc_doctor_profile', JSON.stringify(parsed));
+                }
+              }
+            }
+          } catch (err) {
+            console.error('Erreur mise à jour statut:', err);
+            alert('Erreur lors de la mise à jour: ' + err.message);
+          }
+        };
+
+        const countByRole = (role) => accounts.value.filter(account => account.role === role).length;
+
+        const countByStatus = (status) => {
+          return accounts.value.filter(account => (account.verificationStatus || 'pending') === status).length;
+        };
+
+        const filteredDoctors = computed(() => {
+          return accounts.value.filter(doc => {
+            if (filterRole.value !== 'all' && doc.role !== filterRole.value) return false;
+            const status = doc.verificationStatus || 'pending';
+            if (filterStatus.value !== 'all' && status !== filterStatus.value) {
+              return false;
+            }
+            if (!searchQuery.value) return true;
+            const q = searchQuery.value.toLowerCase();
+            const fullName = `${doc.name || ''} ${doc.firstName || ''} ${doc.lastName || ''}`.toLowerCase();
+            const email = (doc.email || '').toLowerCase();
+            const cni = (doc.identityCardNumber || '').toLowerCase();
+            const wilaya = (doc.wilaya || '').toLowerCase();
+            return fullName.includes(q) || email.includes(q) || cni.includes(q) || wilaya.includes(q) || String(doc.role || '').includes(q);
+          });
+        });
+
+        onMounted(() => {
+          if (!firebase.auth) {
+            authError.value = 'Firebase Authentication n’est pas disponible.';
+            return;
+          }
+          firebase.auth().onAuthStateChanged(async (user) => {
+            if (!user) {
+              isAdminUnlocked.value = false;
+              localStorage.removeItem('drzone_admin_auth');
+              return;
+            }
+            try {
+              const token = await user.getIdTokenResult(true);
+              if (token.claims.admin !== true) {
+                lockAdmin();
+                return;
+              }
+              isAdminUnlocked.value = true;
+              localStorage.setItem('drzone_admin_auth', 'true');
+              initFirebaseAndListen();
+            } catch (err) {
+              console.error('Erreur vérification session admin:', err);
+              lockAdmin();
+            }
+          });
+        });
+
+        return {
+          isAdminUnlocked,
+          adminEmail,
+          adminPassword,
+          authError,
+          isAuthenticating,
+          unlockAdmin,
+          lockAdmin,
+          accounts,
+          isLoading,
+          filterStatus,
+          filterRole,
+          searchQuery,
+          zoomedImage,
+          zoomedImageTitle,
+          openImageZoom,
+          fetchAccounts,
+          updateAccountStatus,
+          countByRole,
+          countByStatus,
+          filteredDoctors
+        };
+      }
+    }).mount('#admin-app');
+  </script>
+</body>
+</html>

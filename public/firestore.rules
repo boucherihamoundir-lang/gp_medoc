@@ -1,0 +1,134 @@
+rules_version = '2';
+
+// MediDoc Pro - Cloud Firestore Security Rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    function hasVerifiedProfile(role) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'verified';
+    }
+
+    function hasVerifiedProfileFor(userId, role) {
+      let profilePath = /databases/$(database)/documents/users/$(userId);
+      return exists(profilePath)
+        && get(profilePath).data.role == role
+        && get(profilePath).data.verificationStatus == 'verified';
+    }
+
+    function isValidChat(chat) {
+      return chat.patientId is string
+        && chat.doctorId is string
+        && chat.patientId != chat.doctorId
+        && chat.participants is list
+        && chat.participants.size() == 2
+        && chat.participants.hasAll([chat.patientId, chat.doctorId])
+        && hasVerifiedProfileFor(chat.patientId, 'patient')
+        && hasVerifiedProfileFor(chat.doctorId, 'doctor');
+    }
+
+    function isChatParticipant(chat) {
+      return request.auth != null
+        && isValidChat(chat)
+        && request.auth.uid in chat.participants
+        && (request.auth.uid == chat.patientId || request.auth.uid == chat.doctorId);
+    }
+
+    function canListChat(chat) {
+      return request.auth != null
+        && ((request.auth.uid == chat.patientId && hasVerifiedProfile('patient'))
+          || (request.auth.uid == chat.doctorId && hasVerifiedProfile('doctor')));
+    }
+
+    function chatData(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data;
+    }
+
+    function canUpdateReadReceipt(message) {
+      let changed = request.resource.data.diff(message).affectedKeys();
+      return request.auth.uid == message.receiverId
+        && changed.hasOnly(['isRead', 'readAt'])
+        && changed.hasAny(['isRead', 'readAt'])
+        && (!changed.hasAny(['isRead']) || request.resource.data.isRead == true)
+        && (!changed.hasAny(['readAt']) || request.resource.data.readAt == request.time);
+    }
+
+    function isMessageRecipientValid(chat, message) {
+      return request.auth.uid == chat.patientId
+        ? message.receiverId == chat.doctorId
+        : message.receiverId == chat.patientId;
+    }
+
+    function isVerifiedDoctor() {
+      return hasVerifiedProfile('doctor');
+    }
+
+    function isVerifiedUser() {
+      return hasVerifiedProfile('doctor') || hasVerifiedProfile('patient');
+    }
+
+    match /users/{userId} {
+      allow read: if isAdmin()
+        || (request.auth != null && request.auth.uid == userId)
+        || isVerifiedDoctor()
+        || (resource.data.role == 'doctor' && resource.data.verificationStatus == 'verified');
+      allow create: if isAdmin()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.role in ['doctor', 'patient']
+          && request.resource.data.verificationStatus == 'pending');
+      allow update: if isAdmin()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.verificationStatus == resource.data.verificationStatus);
+      allow delete: if isAdmin();
+    }
+
+    // Chat access is limited to the verified patient and doctor in each conversation.
+    match /chats/{chatId} {
+      allow get: if isChatParticipant(resource.data);
+      allow list: if canListChat(resource.data);
+      allow create: if isChatParticipant(request.resource.data);
+      allow update: if isChatParticipant(resource.data)
+        && isChatParticipant(request.resource.data)
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.doctorId == resource.data.doctorId
+        && request.resource.data.participants == resource.data.participants;
+      allow delete: if isChatParticipant(resource.data);
+
+      match /messages/{messageId} {
+        allow read: if isChatParticipant(chatData(chatId));
+        allow create: if isChatParticipant(chatData(chatId))
+          && request.resource.data.senderId == request.auth.uid
+          && isMessageRecipientValid(chatData(chatId), request.resource.data);
+        allow update: if isChatParticipant(chatData(chatId))
+          && request.resource.data.senderId == resource.data.senderId
+          && request.resource.data.receiverId == resource.data.receiverId
+          && ((request.auth.uid == resource.data.senderId
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['text', 'attachment']))
+            || canUpdateReadReceipt(resource.data));
+        allow delete: if isChatParticipant(chatData(chatId));
+      }
+    }
+
+    match /appointments/{appointmentId} {
+      allow read, write: if isAdmin() || isVerifiedUser();
+    }
+
+    match /patients/{patientId} {
+      allow read, write: if isAdmin()
+        || isVerifiedDoctor()
+        || (request.auth != null
+          && request.auth.uid == patientId
+          && hasVerifiedProfile('patient'));
+    }
+  }
+}
