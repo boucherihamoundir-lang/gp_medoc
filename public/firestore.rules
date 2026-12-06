@@ -1,27 +1,65 @@
 rules_version = '2';
 
 // MediDoc Pro - Cloud Firestore Security Rules
-// Mode ouvert pour développement et mise en service directe des collections
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 1. Profils Utilisateurs (Médecins & Patients)
-    match /users/{userId} {
-      allow read, write: if true;
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
     }
 
-    // 2. Conversations & Sous-collection Messages
+    function hasVerifiedProfile(role) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'verified';
+    }
+
+    function isVerifiedDoctor() {
+      return hasVerifiedProfile('doctor');
+    }
+
+    function isVerifiedUser() {
+      return hasVerifiedProfile('doctor') || hasVerifiedProfile('patient');
+    }
+
+    match /users/{userId} {
+      allow read: if isAdmin()
+        || (request.auth != null && request.auth.uid == userId)
+        || isVerifiedDoctor()
+        || (resource.data.role == 'doctor' && resource.data.verificationStatus == 'verified');
+      allow create: if isAdmin()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.role in ['doctor', 'patient']
+          && request.resource.data.verificationStatus == 'pending');
+      allow update: if isAdmin()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.verificationStatus == resource.data.verificationStatus);
+      allow delete: if isAdmin();
+    }
+
+    // Conversations and appointments are available only to approved accounts.
     match /chats/{chatId} {
-      allow read, write: if true;
+      allow read, write: if isAdmin() || isVerifiedUser();
 
       match /messages/{messageId} {
-        allow read, write: if true;
+        allow read, write: if isAdmin() || isVerifiedUser();
       }
     }
 
-    // 3. Rendez-vous Médicaux
     match /appointments/{appointmentId} {
-      allow read, write: if true;
+      allow read, write: if isAdmin() || isVerifiedUser();
+    }
+
+    match /patients/{patientId} {
+      allow read, write: if isAdmin()
+        || isVerifiedDoctor()
+        || (request.auth != null
+          && request.auth.uid == patientId
+          && hasVerifiedProfile('patient'));
     }
   }
 }

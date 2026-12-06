@@ -15,7 +15,7 @@ const defaultDoctorProfile = {
   idCardPhoto: "",
   selfiePhoto: "",
   identityCardNumber: "",
-  verificationStatus: "pending", // 'unverified', 'pending', 'verified'
+  verificationStatus: "pending", // 'pending', 'verified', 'rejected'
   status: "available", // available, in_consultation, away
   statusMessage: "Disponible au cabinet",
 

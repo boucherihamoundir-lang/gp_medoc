@@ -82,7 +82,15 @@ Puis ouvrez votre navigateur à l'adresse : **[http://localhost:8080](http://loc
    - L'application se connecte directement à votre base de données **Cloud Firestore** pour synchroniser en temps réel les rendez-vous, les messages et le profil du médecin !
 
 ### Structure des Collections Firestore :
-- `doctors/{doctorId}` : Profil du médecin, coordonnées, horaires et tarifs.
+- `users/{uid}` : Profils des médecins et patients, rôle et statut de validation.
 - `appointments/{appointmentId}` : Liste des rendez-vous et statuts (en cours, attente, visio).
-- `conversations/{conversationId}/messages/{messageId}` : Messages de la boîte de discussion.
+- `chats/{chatId}/messages/{messageId}` : Messages de la boîte de discussion.
 - `patients/{patientId}` : Dossiers médicaux et antécédents des patients.
+
+### Validation des comptes
+- Les profils des médecins et des patients sont enregistrés dans `users/{uid}` avec un champ `role` (`doctor` ou `patient`) et un champ `verificationStatus`.
+- Toute nouvelle inscription reçoit le statut `pending`. La console `/admin` permet de filtrer les deux rôles et de passer leur statut à `verified`, `rejected` ou de nouveau `pending`.
+- Les espaces Patient et Médecin sont accessibles aux comptes Firebase uniquement après validation (`verified`). Un refus est enregistré avec `verificationNotification` et affiché à l'utilisateur.
+- Les anciens profils sans `verificationStatus` sont traités comme `pending` et doivent être validés depuis l'administration.
+- L'administration utilise un compte Firebase Auth portant le custom claim `admin: true`. Attribuez cette revendication uniquement depuis un environnement de confiance utilisant Firebase Admin SDK avant d'ouvrir `/admin`.
+- Les règles Firestore refusent les opérations des comptes non validés sur les profils, dossiers patients, rendez-vous et conversations. Les règles des dossiers, conversations et rendez-vous vérifient le statut du compte, mais ne contrôlent pas encore l'appartenance de chaque document à un patient ou médecin précis.

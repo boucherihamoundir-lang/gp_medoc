@@ -746,9 +746,8 @@ const app = createApp({
     // Store unsubscribe functions for chat listeners
     let chatsUnsubscribe = null;
     const msgUnsubscribes = {}; // { chatId: unsubscribeFn }
-
     const listenToConversationsInFirestore = () => {
-      if (!window.db) return;
+      if (!window.db || doctor.value.verificationStatus !== 'verified') return;
       try {
         const docId = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
           ? firebase.auth().currentUser.uid
@@ -1057,6 +1056,9 @@ const app = createApp({
               if (!isFirst && prevVerification && prevVerification !== d.verificationStatus) {
                 if (d.verificationStatus === 'verified') {
                   notify('Compte Validé ! 🎉', 'Vos pièces d\'identité et votre agrément ont été validés par l\'administrateur. Votre profil affiche le badge officiel Vérifié.', 'success');
+                  listenToConversationsInFirestore();
+                  listenToPatientsInFirestore();
+                  listenToAppointmentsInFirestore();
                 } else if (d.verificationStatus === 'rejected') {
                   notify('Vérification Refusée', 'Vos pièces justificatives ont été refusées par l\'administrateur. Veuillez importer de nouveaux documents dans vos paramètres de profil.', 'error');
                 }
@@ -1085,7 +1087,7 @@ const app = createApp({
     };
 
     const listenToPatientsInFirestore = () => {
-      if (!window.db) return;
+      if (!window.db || doctor.value.verificationStatus !== 'verified') return;
       try {
         window.db.collection('users').where('role', '==', 'patient').onSnapshot((snapshot) => {
           if (!snapshot) return;
@@ -1124,7 +1126,7 @@ const app = createApp({
     };
 
     const listenToAppointmentsInFirestore = () => {
-      if (!window.db) return;
+      if (!window.db || doctor.value.verificationStatus !== 'verified') return;
       try {
         const docId = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser)
           ? firebase.auth().currentUser.uid
