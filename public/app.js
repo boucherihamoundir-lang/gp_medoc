@@ -759,7 +759,7 @@ const app = createApp({
         // Clean up previous chat listener
         if (chatsUnsubscribe) { chatsUnsubscribe(); chatsUnsubscribe = null; }
 
-        const query = window.db.collection('chats').where('participants', 'array-contains', docId);
+        const query = window.db.collection('chats').where('doctorId', '==', docId);
 
         chatsUnsubscribe = query.onSnapshot((snapshot) => {
           if (!snapshot) return;
