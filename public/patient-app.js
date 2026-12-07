@@ -323,6 +323,7 @@ const patientApp = createApp({
       if (announce && previousStatus !== nextStatus) {
         if (nextStatus === 'verified') {
           notify('Compte validé', 'Votre inscription a été approuvée. Votre espace patient est maintenant accessible.', 'success');
+          savePatientProfileLocally();
           listenToPatientAppointmentsInFirestore();
           loadConversation();
         } else if (nextStatus === 'rejected') {
@@ -475,7 +476,10 @@ const patientApp = createApp({
           console.log('Firebase Firestore connecté dans l\'espace patient !');
 
           // 1. Écouter les médecins en temps réel depuis /users (role == 'doctor' et approuvés uniquement)
-          window.db.collection('users').where('role', '==', 'doctor').onSnapshot(snapshot => {
+          window.db.collection('users')
+            .where('role', '==', 'doctor')
+            .where('verificationStatus', '==', 'verified')
+            .onSnapshot(snapshot => {
             const remoteDocs = [];
             snapshot.forEach(docSnap => {
               const data = docSnap.data();
@@ -528,7 +532,7 @@ const patientApp = createApp({
                 birthDate: patient.value.birthDate || '',
                 bloodGroup: patient.value.bloodGroup || 'O+',
                 identityCardNumber: patient.value.identityCardNumber || '',
-                verificationStatus: patient.value.verificationStatus || 'pending',
+                verificationStatus: 'pending',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
               }, { merge: true });
               console.log('Profil patient synchronisé dans /users/ :', uid);

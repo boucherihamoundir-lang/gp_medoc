@@ -1,5 +1,5 @@
 // MEDOC Service Worker
-const CACHE_NAME = 'medoc-cache-v3';
+const CACHE_NAME = 'medoc-cache-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',

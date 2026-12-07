@@ -699,7 +699,24 @@
   </div>
 
   <!-- ==================== MAIN CONTENT CONTAINER (LOGGED IN ONLY) ==================== -->
-  <div v-if="isAuthenticated" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row gap-6">
+  <div v-if="isAuthenticated && doctor.verificationStatus !== 'verified'" class="flex-1 flex items-center justify-center p-6">
+    <div :class="doctor.verificationStatus === 'rejected' ? 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/30' : 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'" class="max-w-xl w-full rounded-3xl border p-8 text-center space-y-4">
+      <div :class="doctor.verificationStatus === 'rejected' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'" class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-2xl">
+        <i :class="doctor.verificationStatus === 'rejected' ? 'fa-solid fa-circle-xmark' : 'fa-solid fa-clock'"></i>
+      </div>
+      <h1 class="text-xl font-black text-slate-900 dark:text-slate-100">
+        {{ doctor.verificationStatus === 'rejected' ? 'Inscription refusée' : 'Validation en cours' }}
+      </h1>
+      <p class="text-sm text-slate-600 dark:text-slate-300">
+        {{ doctor.verificationStatus === 'rejected' ? 'Votre demande a été refusée par l’administrateur. Contactez MEDOC pour plus d’informations.' : 'Votre compte médecin est en attente de validation. Votre espace sera accessible dès son approbation.' }}
+      </p>
+      <button @click="logoutDoctor" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition">
+        Se déconnecter
+      </button>
+    </div>
+  </div>
+
+  <div v-if="isAuthenticated && doctor.verificationStatus === 'verified'" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row gap-6">
 
     <!-- ==================== SIDEBAR NAVIGATION TABS ==================== -->
     <aside class="w-full md:w-64 flex-shrink-0 flex md:flex-col gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none">

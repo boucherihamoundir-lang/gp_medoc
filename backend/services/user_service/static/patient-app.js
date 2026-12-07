@@ -86,7 +86,12 @@ const patientApp = createApp({
       'Neurologie',
       'Gastro-entérologie',
       'ORL (Oto-Rhino-Laryngologie)',
-      'Psychiatrie'
+      'Dentiste',
+      'Psychiatrie',
+      'Médecine interne',
+      'Hématologie',
+      'Médecine légale',
+      'Chirurgie esthétique'
     ];
 
     // --- MODÈLE PATIENT VIERGE (SANS EXEMPLE PAR DÉFAUT) ---
@@ -161,6 +166,9 @@ const patientApp = createApp({
 
     // --- AUTHENTIFICATION PATIENT ---
     const isAuthenticated = ref(localStorage.getItem('medidoc_patient_auth') === 'true');
+    const accountVerificationStatus = ref(null);
+    const accountVerificationMessage = ref('');
+    let verificationUnsubscribe = null;
     const authMode = ref('signin'); // 'signin', 'signup', 'otp'
     const authMethod = ref('email'); // 'email', 'phone'
     const authPhone = ref('');
@@ -300,6 +308,45 @@ const patientApp = createApp({
       }, 4000);
     };
 
+    const applyPatientVerificationStatus = (status, message, announce = false) => {
+      const nextStatus = status || 'pending';
+      const previousStatus = accountVerificationStatus.value;
+      accountVerificationMessage.value = message || '';
+      accountVerificationStatus.value = nextStatus === 'verified' ? null : nextStatus;
+      isAuthenticated.value = nextStatus === 'verified';
+      if (isAuthenticated.value) {
+        localStorage.setItem('medidoc_patient_auth', 'true');
+      } else {
+        localStorage.removeItem('medidoc_patient_auth');
+      }
+
+      if (announce && previousStatus !== nextStatus) {
+        if (nextStatus === 'verified') {
+          notify('Compte validé', 'Votre inscription a été approuvée. Votre espace patient est maintenant accessible.', 'success');
+          savePatientProfileLocally();
+          listenToPatientAppointmentsInFirestore();
+          loadConversation();
+        } else if (nextStatus === 'rejected') {
+          notify('Inscription refusée', message || 'Votre demande a été refusée par l’administrateur.', 'error');
+        }
+      }
+    };
+
+    const watchPatientVerification = (uid, status, message) => {
+      if (verificationUnsubscribe) verificationUnsubscribe();
+      applyPatientVerificationStatus(status, message, true);
+      if (!window.db || !uid) return;
+
+      verificationUnsubscribe = window.db.collection('users').doc(uid).onSnapshot((userSnap) => {
+        if (!userSnap.exists || userSnap.data().role !== 'patient') return;
+        const data = userSnap.data();
+        patient.value.verificationStatus = data.verificationStatus || 'pending';
+        applyPatientVerificationStatus(data.verificationStatus, data.verificationNotification, true);
+      }, (err) => {
+        console.error('Erreur écoute statut patient Firestore:', err);
+      });
+    };
+
     // --- RENDEZ-VOUS DU PATIENT (SANS TARIF NI PAIEMENT) ---
     const appointments = ref([]);
     const showBookingModal = ref(false);
@@ -429,7 +476,10 @@ const patientApp = createApp({
           console.log('Firebase Firestore connecté dans l\'espace patient !');
 
           // 1. Écouter les médecins en temps réel depuis /users (role == 'doctor' et approuvés uniquement)
-          window.db.collection('users').where('role', '==', 'doctor').onSnapshot(snapshot => {
+          window.db.collection('users')
+            .where('role', '==', 'doctor')
+            .where('verificationStatus', '==', 'verified')
+            .onSnapshot(snapshot => {
             const remoteDocs = [];
             snapshot.forEach(docSnap => {
               const data = docSnap.data();
@@ -482,11 +532,13 @@ const patientApp = createApp({
                 birthDate: patient.value.birthDate || '',
                 bloodGroup: patient.value.bloodGroup || 'O+',
                 identityCardNumber: patient.value.identityCardNumber || '',
+                verificationStatus: 'pending',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
               }, { merge: true });
               console.log('Profil patient synchronisé dans /users/ :', uid);
             } catch (err) {
-              console.warn('Erreur sync profil patient Firestore:', err);
+              console.error('Erreur sync profil patient Firestore:', err);
+              throw err;
             }
           };
 
@@ -506,25 +558,32 @@ const patientApp = createApp({
                   }
                   // Si role == 'patient', charger le profil
                   if (userSnap.exists && userSnap.data().role === 'patient') {
-                    patient.value = { ...createEmptyPatient(), ...userSnap.data(), id: user.uid };
+                    const data = userSnap.data();
+                    patient.value = { ...createEmptyPatient(), ...data, id: user.uid };
                     savePatientProfileLocally();
+                    watchPatientVerification(user.uid, data.verificationStatus, data.verificationNotification);
                   } else if (!userSnap.exists && window.syncPatientProfileToFirestore) {
                     patient.value.id = user.uid;
                     patient.value.email = user.email || patient.value.email;
                     await window.syncPatientProfileToFirestore(user.uid);
+                    patient.value.verificationStatus = 'pending';
+                    watchPatientVerification(user.uid, 'pending');
                   } else {
                     patient.value.id = user.uid;
                     patient.value.email = user.email || patient.value.email;
+                    watchPatientVerification(user.uid, 'pending');
                   }
                 } catch (checkErr) {
                   console.warn('Vérification rôle:', checkErr);
                   patient.value.id = user.uid;
+                  applyPatientVerificationStatus('pending');
+                  notify('Vérification indisponible', 'Le statut de votre compte n’a pas pu être vérifié. Réessayez lorsque la connexion sera rétablie.', 'warning');
                 }
 
-                isAuthenticated.value = true;
-                localStorage.setItem('medidoc_patient_auth', 'true');
-                listenToPatientAppointmentsInFirestore();
-                loadConversation();
+                if (accountVerificationStatus.value === null && isAuthenticated.value) {
+                  listenToPatientAppointmentsInFirestore();
+                  loadConversation();
+                }
               }
             });
           }
@@ -611,7 +670,11 @@ const patientApp = createApp({
 
     const savePatientProfileLocally = () => {
       localStorage.setItem('medidoc_patient_profile', JSON.stringify(patient.value));
-      localStorage.setItem('medidoc_patient_auth', 'true');
+      if (isAuthenticated.value) {
+        localStorage.setItem('medidoc_patient_auth', 'true');
+      } else {
+        localStorage.removeItem('medidoc_patient_auth');
+      }
 
       // Synchronisation automatique avec Cloud Firestore
       if (window.db && patient.value.id && patient.value.firstName) {
@@ -1273,24 +1336,32 @@ const patientApp = createApp({
 
           // Vérification stricte du rôle : refuser si c'est un compte médecin (via /users)
           if (window.db) {
-            try {
-              const userSnap = await window.db.collection('users').doc(uid).get();
-              if (userSnap.exists && userSnap.data().role === 'doctor') {
-                await firebase.auth().signOut();
-                throw new Error("Ce compte est un compte MÉDECIN. Veuillez vous connecter depuis l'Espace Praticien.");
-              }
-              // Si role == 'patient', charger le profil depuis /users
-              if (userSnap.exists && userSnap.data().role === 'patient') {
-                patient.value = { ...createEmptyPatient(), ...userSnap.data(), id: uid };
-              } else if (!userSnap.exists && window.syncPatientProfileToFirestore) {
-                await window.syncPatientProfileToFirestore(uid);
-              }
-            } catch (checkErr) {
-              if (checkErr.message.includes('MÉDECIN')) throw checkErr;
+            const userSnap = await window.db.collection('users').doc(uid).get();
+            if (userSnap.exists && userSnap.data().role === 'doctor') {
+              await firebase.auth().signOut();
+              throw new Error("Ce compte est un compte MÉDECIN. Veuillez vous connecter depuis l'Espace Praticien.");
             }
+            if (userSnap.exists && userSnap.data().role === 'patient') {
+              const data = userSnap.data();
+              patient.value = { ...createEmptyPatient(), ...data, id: uid };
+              watchPatientVerification(uid, data.verificationStatus, data.verificationNotification);
+            } else if (!userSnap.exists && window.syncPatientProfileToFirestore) {
+              await window.syncPatientProfileToFirestore(uid);
+              patient.value.verificationStatus = 'pending';
+              watchPatientVerification(uid, 'pending');
+            } else {
+              watchPatientVerification(uid, 'pending');
+            }
+          } else {
+            applyPatientVerificationStatus('pending');
+            notify('Vérification indisponible', 'Le statut de votre compte n’a pas pu être vérifié. Réessayez lorsque la connexion sera rétablie.', 'warning');
+            return;
           }
 
           patient.value.id = uid;
+        }
+        if (accountVerificationStatus.value) {
+          return;
         }
         isAuthenticated.value = true;
         patient.value.email = authEmail.value;
@@ -1352,45 +1423,42 @@ const patientApp = createApp({
         patient.value.city = f.city || f.wilaya;
         patient.value.phone = f.phone ? `+213 ${f.phone.replace(/^0+/, '')}` : '';
         patient.value.email = f.email;
+        patient.value.verificationStatus = 'pending';
 
         documents.value = [];
         appointments.value = [];
         messages.value = [];
 
-        isAuthenticated.value = true;
+        isAuthenticated.value = false;
+        accountVerificationStatus.value = 'pending';
         savePatientProfileLocally();
         saveDocumentsLocally();
 
         // Enregistrer l'utilisateur dans Cloud Firestore — /users/{uid} seulement
         if (window.db) {
-          try {
-            await window.db.collection('users').doc(uid).set({
-              uid,
-              name: `${patient.value.firstName} ${patient.value.lastName}`.trim(),
-              email: patient.value.email,
-              avatar: '',
-              role: 'patient',
-              wilaya: patient.value.wilaya || '',
-              phone: patient.value.phone || '',
-              civility: patient.value.civility || '',
-              firstName: patient.value.firstName,
-              lastName: patient.value.lastName,
-              gender: patient.value.gender || '',
-              birthDate: patient.value.birthDate || '',
-              bloodGroup: patient.value.bloodGroup || 'O+',
-              identityCardNumber: patient.value.identityCardNumber || '',
-              createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            console.log('Patient créé avec succès dans /users/ !');
-          } catch (err) {
-            console.warn('Erreur Firestore patient set:', err);
-          }
+          await window.db.collection('users').doc(uid).set({
+            uid,
+            name: `${patient.value.firstName} ${patient.value.lastName}`.trim(),
+            email: patient.value.email,
+            avatar: '',
+            role: 'patient',
+            wilaya: patient.value.wilaya || '',
+            phone: patient.value.phone || '',
+            civility: patient.value.civility || '',
+            firstName: patient.value.firstName,
+            lastName: patient.value.lastName,
+            gender: patient.value.gender || '',
+            birthDate: patient.value.birthDate || '',
+            bloodGroup: patient.value.bloodGroup || 'O+',
+            identityCardNumber: patient.value.identityCardNumber || '',
+            verificationStatus: 'pending',
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          console.log('Patient créé avec succès dans /users/ !');
         }
 
-        listenToPatientAppointmentsInFirestore();
-        loadConversation();
-
-        notify('Compte Patient Créé !', `Bienvenue ${patient.value.civility} ${patient.value.lastName} sur MEDOC. Votre compte est enregistré en base de données.`, 'success');
+        if (uid && window.db) watchPatientVerification(uid, 'pending');
+        notify('Demande envoyée', 'Votre compte patient est en attente de validation par l’administrateur.', 'info');
       } catch (err) {
         console.error('Erreur inscription patient:', err);
         let errorMsg = err.message;
@@ -1449,10 +1517,15 @@ const patientApp = createApp({
     };
 
     const logoutPatient = () => {
+      if (verificationUnsubscribe) {
+        verificationUnsubscribe();
+        verificationUnsubscribe = null;
+      }
       if (typeof firebase !== 'undefined' && firebase.auth) {
         try { firebase.auth().signOut(); } catch (e) {}
       }
       isAuthenticated.value = false;
+      accountVerificationStatus.value = null;
       localStorage.removeItem('medidoc_patient_auth');
       authMode.value = 'signin';
       authOtpCode.value = '';
@@ -1495,6 +1568,8 @@ const patientApp = createApp({
       startChatWithDoctor,
       viewDoctorDetails,
       isAuthenticated,
+      accountVerificationStatus,
+      accountVerificationMessage,
       authMode,
       authMethod,
       authPhone,
