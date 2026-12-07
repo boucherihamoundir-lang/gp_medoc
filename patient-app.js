@@ -86,7 +86,12 @@ const patientApp = createApp({
       'Neurologie',
       'Gastro-entérologie',
       'ORL (Oto-Rhino-Laryngologie)',
-      'Psychiatrie'
+      'Dentiste',
+      'Psychiatrie',
+      'Médecine interne',
+      'Hématologie',
+      'Médecine légale',
+      'Chirurgie esthétique'
     ];
 
     // --- MODÈLE PATIENT VIERGE (SANS EXEMPLE PAR DÉFAUT) ---

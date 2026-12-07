@@ -107,8 +107,13 @@ const app = createApp({
       "Endocrinologie & Diabétologie",
       "ORL & Chirurgie Cervico-faciale",
       "Chirurgie Dentaire & Implantologie",
+      "Dentiste",
       "Neurologie",
-      "Gastro-entérologie & Hépatologie"
+      "Gastro-entérologie & Hépatologie",
+      "Médecine interne",
+      "Hématologie",
+      "Médecine légale",
+      "Chirurgie esthétique"
     ];
 
     const authSignupForm = ref({
