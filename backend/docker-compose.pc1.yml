@@ -107,6 +107,9 @@ services:
 networks:
   medoc_pc1_net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 10.250.10.0/24
 
 volumes:
   pc1_postgres_data:

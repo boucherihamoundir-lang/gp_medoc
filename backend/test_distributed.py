@@ -97,11 +97,11 @@ def main():
     code, res = request(
         "/api/v1/patients/profile/",
         "PUT",
-        {"first_name": "Karim", "last_name": "Test", "weight": 75, "height": 175},
+        {"first_name": "Moundir", "last_name": "Boucheriha", "weight": 65, "height": 182},
         token=token,
     )
     bmi = res.get("bmi") if isinstance(res, dict) else None
-    all_ok &= check("PUT /api/v1/patients/profile/", code == 200 and bmi == 24.5, f"HTTP {code}, IMC={bmi}")
+    all_ok &= check("PUT /api/v1/patients/profile/", code == 200 and bmi == 19.6, f"HTTP {code}, IMC={bmi}")
 
     print("\n[4/5 - PC 2] appointment_service (:8004) - Creation & Lecture RDV (avec JWT de PC 1)")
     code, appt = request(
