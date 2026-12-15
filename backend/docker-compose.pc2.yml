@@ -1,0 +1,60 @@
+# =========================================================================
+# PC 2 (Autre PC) : 2 Microservices Django + PostgreSQL autonome
+# Services exposés sur le réseau LAN :
+#   - appointment_service (:8004)
+#   - prescription_service (:8006)
+# =========================================================================
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medoc_pc2_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medoc_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medoc_secure_password_2026}
+    volumes:
+      - pc2_postgres_data:/var/lib/postgresql/data
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    networks:
+      - medoc_pc2_net
+
+  appointment_service:
+    build:
+      context: ./services/appointment_service
+    container_name: medoc_appointment_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_appointments_db
+      IS_DOCKER: "true"
+    ports:
+      - "8004:8004"
+    depends_on:
+      - postgres
+    networks:
+      - medoc_pc2_net
+
+  prescription_service:
+    build:
+      context: ./services/prescription_service
+    container_name: medoc_prescription_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_prescriptions_db
+      IS_DOCKER: "true"
+    ports:
+      - "8006:8006"
+    depends_on:
+      - postgres
+    networks:
+      - medoc_pc2_net
+
+networks:
+  medoc_pc2_net:
+    driver: bridge
+
+volumes:
+  pc2_postgres_data:

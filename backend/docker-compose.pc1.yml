@@ -1,0 +1,112 @@
+# =========================================================================
+# PC 1 (Ce PC) : 3 Microservices Django + PostgreSQL + API Gateway Nginx
+# Services locaux : user_service (:8001), doctor_service (:8002), patient_service (:8003)
+# Services distants (PC 2) : appointment_service (:8004), prescription_service (:8006)
+# =========================================================================
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medoc_pc1_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medoc_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medoc_secure_password_2026}
+    volumes:
+      - pc1_postgres_data:/var/lib/postgresql/data
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - medoc_pc1_net
+
+  user_service:
+    image: backend-user_service:latest
+    container_name: medoc_user_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_users_db
+      IS_DOCKER: "true"
+      DOCTOR_SERVICE_URL: http://doctor_service:8002
+    volumes:
+      - ./services/user_service/accounts:/app/accounts
+      - ./services/user_service/user_service:/app/user_service
+      - ./services/user_service/templates:/app/templates
+      - ./services/user_service/static:/app/static
+    ports:
+      - "8001:8001"
+    depends_on:
+      - postgres
+    networks:
+      - medoc_pc1_net
+
+  doctor_service:
+    image: backend-doctor_service:latest
+    container_name: medoc_doctor_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_doctors_db
+      IS_DOCKER: "true"
+      USER_SERVICE_URL: http://user_service:8001
+    volumes:
+      - ./services/doctor_service/doctors:/app/doctors
+      - ./services/doctor_service/doctor_service:/app/doctor_service
+    ports:
+      - "8002:8002"
+    depends_on:
+      - postgres
+    networks:
+      - medoc_pc1_net
+
+  patient_service:
+    image: backend-patient_service:latest
+    container_name: medoc_patient_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_patients_db
+      IS_DOCKER: "true"
+    volumes:
+      - ./services/patient_service/patients:/app/patients
+      - ./services/patient_service/patient_service:/app/patient_service
+    ports:
+      - "8003:8003"
+    depends_on:
+      - postgres
+    networks:
+      - medoc_pc1_net
+
+  gateway:
+    image: nginx:1.25-alpine
+    container_name: medoc_pc1_gateway
+    restart: always
+    environment:
+      # Passez l'IP LAN de PC 2 avant de lancer, ex: $env:PC2_IP="10.182.18.XXX"
+      PC2_IP: ${PC2_IP:-host.docker.internal}
+    ports:
+      - "8000:80"
+    volumes:
+      - ./gateway/nginx.distributed.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../public:/usr/share/nginx/html:ro
+    command: >
+      sh -c "envsubst '$$PC2_IP' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
+      && nginx -g 'daemon off;'"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - user_service
+      - doctor_service
+      - patient_service
+    networks:
+      - medoc_pc1_net
+
+networks:
+  medoc_pc1_net:
+    driver: bridge
+
+volumes:
+  pc1_postgres_data:
