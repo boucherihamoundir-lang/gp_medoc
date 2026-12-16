@@ -1,96 +1,154 @@
-# MediDoc Pro - Portail Médical & Espace Praticien
+<div align="center">
 
-Application web complète et moderne conçue pour les médecins et cabinets médicaux, permettant la consultation et la gestion de l'**Agenda des rendez-vous**, une **Boîte de conversation médicale sécurisée** avec les patients, et une **Personnalisation poussée du profil du médecin**.
+<img src="./logo.png" alt="MEDOC Logo" width="140" />
 
----
+# MEDOC — Connected Healthcare Portal & Microservices Platform
 
-## 🌟 Fonctionnalités Incluses
+**A full-stack digital health ecosystem connecting patients, verified doctors, and KYC administrators — powered by a Django Microservices backend, Nginx API Gateway, Docker, and Firebase.**
 
-### 🔐 0. Inscription & Authentification par SMS (Sign In / Sign Up)
-- **Connexion Praticien (Sign In)** : Saisie du numéro de portable avec sélecteur de pays (+33 France, +213 Algérie, +212 Maroc, +32 Belgique, etc.) ➡️ Envoi de SMS ➡️ Saisie du code à 6 chiffres OTP ➡️ Accès sécurisé.
-- **Inscription Nouveau Médecin (Sign Up)** : Fiche complète de création de compte :
-  - Civilité (Dr. / Pr.), Prénom, Nom
-  - Spécialité médicale (Généraliste, Cardiologue, Pédiatre, etc.)
-  - N° RPPS / ADELI (Ordre des médecins)
-  - Nom du cabinet & Ville
-  - Numéro de portable avec validation SMS instantanée
-- **Intégration Firebase Phone Auth** (avec reCAPTCHA invisible) + **Mode Démo local** avec code de test `123456` sans coût ni limite de quota.
-- **Bouton Déconnexion sécurisée** en 1 clic dans l'en-tête.
+[![Live Portal](https://img.shields.io/badge/Live%20Portal-drzone--ad80f.web.app-10b981?style=for-the-badge&logo=firebase&logoColor=white)](https://drzone-ad80f.web.app)
+[![Backend](https://img.shields.io/badge/Backend-Django%205%20%2B%20DRF-092e20?style=for-the-badge&logo=django&logoColor=white)](#architecture--microservices)
+[![Containers](https://img.shields.io/badge/Docker-Multi--Service%20%26%202--PC-2496ed?style=for-the-badge&logo=docker&logoColor=white)](#quick-start)
+[![Firebase](https://img.shields.io/badge/Database-Cloud%20Firestore-ffca28?style=for-the-badge&logo=firebase&logoColor=black)](#firebase--firestore-security)
 
-### 1. 📅 Agenda & Gestion des Rendez-vous des Patients
-- **Vue en temps réel des rendez-vous de la journée** avec filtres dynamiques :
-  - *Tous les créneaux*, *En consultation*, *En salle d'attente*, *Téléconsultations vidéo*, *Urgences*, *Terminés*.
-- **Indicateurs clés du jour** : Nombre total de patients prévus, patients en salle d'attente, téléconsultations et honoraires estimés du jour.
-- **Actions rapides pour chaque patient** :
-  - Démarrer la consultation en 1 clic (passage automatique au statut "En cours" avec indicateur vert).
-  - Ouvrir la discussion directe dans la messagerie.
-  - Générer et imprimer une ordonnance médicale officielle.
-  - Modifier le statut ou annuler un rendez-vous.
-- **Ajout rapide de rendez-vous** via une fenêtre modale ergonomique (date, heure, durée, type de consultation, motif).
-
-### 2. 💬 Boîte de Conversation & Messagerie Sécurisée
-- **Liste des discussions patients** avec badges de statut (En ligne, Au cabinet, Hors-ligne) et compteur de messages non-lus.
-- **Fil de discussion interactif** avec horodatage et simulation de réponses instantanées des patients pour tester le flux.
-- **Transmission de documents & pièces jointes** :
-  - Envoi instantané d'ordonnances signées (PDF), certificats médicaux, relevés biologiques ou imageries.
-- **Réponses types pré-enregistrées** (*"Votre ordonnance a été générée"*, *"Veuillez poursuivre le traitement"*, *"Merci de venir à jeun"*, etc.).
-- **Volet clinique contextuel du patient (Sidebar droite)** :
-  - Groupe sanguin, IMC, allergies déclarées (en alerte rouge), traitements chroniques en cours et notes privées du médecin.
-
-### 3. 👨‍⚕️ Personnalisation Complète du Profil Médecin ("avec beaucoup de choses")
-- **Identité & Titres** : Titre (Dr./Pr.), Prénom, Nom, RPPS, ADELI, Spécialité principale, sous-spécialités, biographie complète.
-- **Sélecteur visuel d'avatar de praticien** : 5 presets de portraits médicaux haute définition ou URL sur-mesure.
-- **Cabinet & Coordonnées** : Nom du cabinet, adresse exacte, étage, digicode, accès PMR, parking, téléphone du secrétariat, ligne d'urgence, email pro.
-- **Grille hebdomadaire des horaires** : Du Lundi au Dimanche avec configuration des heures d'ouverture, de fermeture et de la pause déjeuner.
-- **Catalogue d'actes & tarifs personnalisables** : Table interactive permettant d'ajouter, modifier ou supprimer des actes médicaux avec leur prix en €, taux de remboursement et durée standard.
-- **Cursus universitaire & Langues parlées** : Diplômes d'État, D.U., formations continues, et sélection des langues pratiquées au cabinet.
-- **Personnalisation Visuelle & Thèmes** : 
-  - 4 thèmes de couleurs médicales : *Bleu Médical*, *Vert Émeraude Clinique*, *Indigo Moderne*, *Rose Soin Pédiatrique*.
-  - Mode Sombre (Dark Mode) / Mode Clair en 1 clic.
-- **Aperçu Vue Patient** : Simulation de la fiche publique telle que vue par les patients pour la prise de rendez-vous.
-
-### 4. 🖨️ Générateur d'Ordonnance Médicale Officielle
-- Format officiel conforme aux prescriptions médicales avec en-tête automatique du cabinet (RPPS, adresse, téléphone).
-- Médicaments, posologies, durée et consignes de prise.
-- Prêt pour **impression papier ou export PDF** via le bouton d'impression intégré.
+</div>
 
 ---
 
-## 🚀 Comment Lancer l'Application
+## 👥 Project Team & Supervision
 
-### Méthode 1 : Ouverture Directe (Aucune installation requise)
-Double-cliquez simplement sur le fichier **`index.html`** dans l'explorateur de fichiers de Windows. Il s'ouvrira immédiatement dans votre navigateur préféré (Google Chrome, Microsoft Edge, Firefox, Brave).
+| Role | Name |
+|---|---|
+| **Encadreur (Supervisor)** | **Yahiatene Youcef** |
+| **Team Leader** | **Boucheriha Moundir (Leader)** |
+| **Team Member** | **Bouchama El batoul** |
+| **Team Member** | **Bellal Imane** |
 
-### Méthode 2 : Avec le serveur local Python (Recommandé)
-Dans PowerShell ou le terminal :
-```powershell
-cd C:\Users\MoundirBch\.gemini\antigravity\scratch\cabinet-medical-portal
-python -m http.server 8080
+---
+
+## 🌐 Platform Spaces & Live Routes
+
+Hosted on **Firebase Hosting** ([`https://drzone-ad80f.web.app`](https://drzone-ad80f.web.app)) with `cleanUrls` and PWA support (`manifest.json`, `sw.js`):
+
+| Space | Entry File | Route | Core Capabilities |
+|---|---|---|---|
+| **Public Portal** | [`index.html`](index.html) | `/` | Smart search by specialty, location across Algeria, and video teleconsultation mode; light/dark mode; services & booking guide |
+| **Patient Space** | [`patient.html`](patient.html) | `/patient` | Verified doctors directory, instant appointment booking modal, appointment tracking, encrypted doctor chat, prescriptions/lab files, and Digital Health & Blood Card |
+| **Doctor Space** | [`medecin.html`](medecin.html) / [`doctor.html`](doctor.html) | `/medecin` · `/doctor` | Practitioner login & KYC onboarding (license number, ID card & selfie upload), live clinic status controls, daily agenda, patient inbox, medical records, and printable prescriptions |
+| **MEDOC Admin KYC** | [`admin.html`](admin.html) | `/admin` | Role-protected Admin KYC Console with real-time metrics, status filters, and side-by-side ID Card & Selfie verification (`Approve & Validate` / `Reject`) |
+
+---
+
+## 🏗️ Architecture & Microservices
+
+The backend in [`backend/`](backend/) decouples MEDOC into **6 independent Django microservices** backed by **PostgreSQL 16** and **Redis 7**, unified behind an **Nginx API Gateway** (`backend/gateway`):
+
+```mermaid
+flowchart LR
+    Client["Web / PWA Portal<br/>(HTML5 · JS · Firebase SDK)"] --> Gateway["Nginx API Gateway<br/>:8000 -> :80"]
+    Client -. Auth & Realtime Sync .-> Firebase["Firebase Auth &<br/>Cloud Firestore"]
+
+    Gateway --> S1["user_service :8001<br/>medoc_users_db"]
+    Gateway --> S2["doctor_service :8002<br/>medoc_doctors_db"]
+    Gateway --> S3["patient_service :8003<br/>medoc_patients_db"]
+    Gateway --> S4["appointment_service :8004<br/>medoc_appointments_db"]
+    Gateway --> S5["chat_service :8005<br/>medoc_chats_db"]
+    Gateway --> S6["prescription_service :8006<br/>medoc_prescriptions_db"]
+
+    S1 & S2 & S3 & S4 & S5 & S6 --> PG[("PostgreSQL 16<br/>:5432")]
+    S5 --> Redis[("Redis 7<br/>:6379")]
 ```
-Puis ouvrez votre navigateur à l'adresse : **[http://localhost:8080](http://localhost:8080)**.
+
+| Service | Host Port | Database | Responsibility |
+|---|---|---|---|
+| **`gateway`** (Nginx) | `8000` | — | Single API entry point, reverse proxy routing, CORS headers, and WebSocket forwarding |
+| **`user_service`** | `8001` | `medoc_users_db` | Authentication, JWT tokens, account registration, role separation (`patient`, `doctor`, `admin`) |
+| **`doctor_service`** | `8002` | `medoc_doctors_db` | Verified practitioner directory, specialties, clinic availability, profiles & fees |
+| **`patient_service`** | `8003` | `medoc_patients_db` | Shared patient medical profiles, vitals, blood card, allergies & emergency contacts |
+| **`appointment_service`** | `8004` | `medoc_appointments_db` | Appointment scheduling, waiting room & consultation status transitions |
+| **`chat_service`** | `8005` | `medoc_chats_db` | Real-time doctor–patient messaging with Django Channels & Redis |
+| **`prescription_service`** | `8006` | `medoc_prescriptions_db` | Digital medical prescriptions, certificates, and document records |
 
 ---
 
-## 🔥 Utiliser Firebase avec cette Application
+## 🚀 Quick Start
 
-**OUI, vous pouvez utiliser Firebase !** L'application a été conçue pour fonctionner de deux manières :
+### 1. Run Full Microservices Stack (Single Machine)
 
-1. **Mode Local / Hors-ligne (Par défaut)** : Tout fonctionne immédiatement grâce au stockage `localStorage` sans avoir besoin de créer de compte.
-2. **Mode Cloud Firebase & Firestore** :
-   - Cliquez sur le badge **"Mode Local / Firebase"** en haut à droite du portail.
-   - Saisissez les clés de configuration de votre projet Firebase (`apiKey`, `projectId`, `authDomain`).
-   - L'application se connecte directement à votre base de données **Cloud Firestore** pour synchroniser en temps réel les rendez-vous, les messages et le profil du médecin !
+Requires **Docker Desktop**:
 
-### Structure des Collections Firestore :
-- `users/{uid}` : Profils des médecins et patients, rôle et statut de validation.
-- `appointments/{appointmentId}` : Liste des rendez-vous et statuts (en cours, attente, visio).
-- `chats/{chatId}/messages/{messageId}` : Messages de la boîte de discussion.
-- `patients/{patientId}` : Dossiers médicaux et antécédents des patients.
+```bash
+cd backend
+docker compose up --build -d
+```
 
-### Validation des comptes
-- Les profils des médecins et des patients sont enregistrés dans `users/{uid}` avec un champ `role` (`doctor` ou `patient`) et un champ `verificationStatus`.
-- Toute nouvelle inscription reçoit le statut `pending`. La console `/admin` permet de filtrer les deux rôles et de passer leur statut à `verified`, `rejected` ou de nouveau `pending`.
-- Les espaces Patient et Médecin sont accessibles aux comptes Firebase uniquement après validation (`verified`). Un refus est enregistré avec `verificationNotification` et affiché à l'utilisateur.
-- Les anciens profils sans `verificationStatus` sont traités comme `pending` et doivent être validés depuis l'administration.
-- L'administration utilise un compte Firebase Auth portant le custom claim `admin: true`. Attribuez cette revendication uniquement depuis un environnement de confiance utilisant Firebase Admin SDK avant d'ouvrir `/admin`.
-- Les règles Firestore refusent les opérations des comptes non validés sur les profils, dossiers patients, rendez-vous et conversations. Les règles des dossiers, conversations et rendez-vous vérifient le statut du compte, mais ne contrôlent pas encore l'appartenance de chaque document à un patient ou médecin précis.
+This builds and starts PostgreSQL (`5432`), Redis (`6379`), all 6 Django services (`8001`–`8006`), and the Nginx API Gateway at **`http://localhost:8000`**.
+
+### 2. Distributed Multi-PC Deployment (PC1 + PC2)
+
+The repository supports splitting services across two machines on the same network:
+
+- **PC 1** (`backend/docker-compose.pc1.yml`): runs `postgres`, `user_service` (`:8001`), `doctor_service` (`:8002`), `patient_service` (`:8003`), and the Nginx `gateway` (`:8000`).
+- **PC 2** (`backend/docker-compose.pc2.yml`): runs remote services `appointment_service` (`:8004`) and `prescription_service` (`:8006`).
+- Verification suite:
+
+```bash
+python backend/test_api.py
+python backend/test_distributed.py
+```
+
+### 3. Run Frontend & Test Firestore Security Rules
+
+```bash
+# Serve the web portal locally
+python -m http.server 8080
+
+# Run Cloud Firestore rules unit tests (requires Firebase CLI & Emulator)
+npm install
+npm run test:firestore
+```
+
+---
+
+## 🔐 Firebase & Firestore Security
+
+- **Authentication & Hosting:** Configured via [`.firebaserc`](.firebaserc) and [`firebase.json`](firebase.json) (`site: drzone-ad80f`).
+- **Cloud Firestore Rules:** Defined in [`firestore.rules`](firestore.rules) with automated tests in [`firestore.rules.test.mjs`](firestore.rules.test.mjs).
+- **Doctor Verification Flow:** Newly registered practitioner accounts start with `verificationStatus: "pending"` and uploaded KYC documents. Administrators validate or reject applications from `/admin` (authenticated via Firebase custom claim `admin: true` configured using [`set-admin.cjs`](set-admin.cjs)).
+
+---
+
+## 📁 Repository Structure
+
+```text
+cabinet-medical-portal/
+├── index.html                  # Public landing portal & smart doctor search
+├── patient.html / patient-app.js # Patient space (directory, booking, chat, health card)
+├── medecin.html / doctor.html  # Doctor workspace (KYC upload, agenda, records, profile)
+├── admin.html                  # MEDOC Admin KYC verification console
+├── app.js · data.js · styles.css
+├── firebase-config.js          # Firebase client initialization
+├── firestore.rules             # Cloud Firestore security rules
+├── firestore.rules.test.mjs    # Automated Firestore rules tests
+├── firebase.json · .firebaserc # Firebase Hosting & Firestore configuration
+├── public/                     # Deployed Firebase Hosting static build
+├── backend/
+│   ├── docker-compose.yml      # Full single-host 6-microservice stack
+│   ├── docker-compose.pc1.yml  # Distributed deployment — Node 1 (Core + Gateway)
+│   ├── docker-compose.pc2.yml  # Distributed deployment — Node 2 (Appointments + Prescriptions)
+│   ├── init-databases.sh       # Multi-DB PostgreSQL initialization
+│   ├── gateway/                # Nginx gateway config & distributed template
+│   └── services/               # 6 independent Django microservices (8001–8006)
+└── docs / reports
+    ├── RAPPORT_DJANGO_MICROSERVICES.md
+    ├── MEDOC_Rapport_General_Django_Microservices.pdf
+    └── MEDOC_Architecture_Microservices_Django_Firebase.pdf
+```
+
+---
+
+<div align="center">
+
+**MEDOC Healthcare Portal** · Encadré par **Yahiatene Youcef** · Dirigé par **Boucheriha Moundir (Leader)**
+
+</div>
