@@ -1,6 +1,6 @@
 # =========================================================================
-# PC 1 (Ce PC) : 3 Microservices Django + PostgreSQL + API Gateway Nginx
-# Services locaux : user_service (:8001), doctor_service (:8002), patient_service (:8003)
+# PC 1 (Ce PC) : 3 Microservices Django (x2 répliques Load-Balancées) + PostgreSQL + Gateway LB
+# Services locaux : user_service (x2), doctor_service (x2), patient_service (x2)
 # Services distants (PC 2) : appointment_service (:8004), prescription_service (:8006)
 # =========================================================================
 services:
@@ -19,6 +19,7 @@ services:
     networks:
       - medoc_pc1_net
 
+  # --- Microservice 1 : user_service (2 répliques) ---
   user_service:
     image: backend-user_service:latest
     container_name: medoc_user_service
@@ -41,6 +42,29 @@ services:
     networks:
       - medoc_pc1_net
 
+  user_service_2:
+    image: backend-user_service:latest
+    container_name: medoc_user_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_users_db
+      IS_DOCKER: "true"
+      DOCTOR_SERVICE_URL: http://doctor_service:8002
+    volumes:
+      - ./services/user_service/accounts:/app/accounts
+      - ./services/user_service/user_service:/app/user_service
+      - ./services/user_service/templates:/app/templates
+      - ./services/user_service/static:/app/static
+    command: sh -c "sleep 3 && exec gunicorn user_service.wsgi:application --bind 0.0.0.0:8001 --workers 3"
+    depends_on:
+      - postgres
+      - user_service
+    networks:
+      - medoc_pc1_net
+
+  # --- Microservice 2 : doctor_service (2 répliques) ---
   doctor_service:
     image: backend-doctor_service:latest
     container_name: medoc_doctor_service
@@ -61,6 +85,27 @@ services:
     networks:
       - medoc_pc1_net
 
+  doctor_service_2:
+    image: backend-doctor_service:latest
+    container_name: medoc_doctor_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_doctors_db
+      IS_DOCKER: "true"
+      USER_SERVICE_URL: http://user_service:8001
+    volumes:
+      - ./services/doctor_service/doctors:/app/doctors
+      - ./services/doctor_service/doctor_service:/app/doctor_service
+    command: sh -c "sleep 3 && exec gunicorn doctor_service.wsgi:application --bind 0.0.0.0:8002 --workers 3"
+    depends_on:
+      - postgres
+      - doctor_service
+    networks:
+      - medoc_pc1_net
+
+  # --- Microservice 3 : patient_service (2 répliques) ---
   patient_service:
     image: backend-patient_service:latest
     container_name: medoc_patient_service
@@ -80,12 +125,32 @@ services:
     networks:
       - medoc_pc1_net
 
+  patient_service_2:
+    image: backend-patient_service:latest
+    container_name: medoc_patient_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_patients_db
+      IS_DOCKER: "true"
+    volumes:
+      - ./services/patient_service/patients:/app/patients
+      - ./services/patient_service/patient_service:/app/patient_service
+    command: sh -c "sleep 3 && exec gunicorn patient_service.wsgi:application --bind 0.0.0.0:8003 --workers 3"
+    depends_on:
+      - postgres
+      - patient_service
+    networks:
+      - medoc_pc1_net
+
+  # --- API Gateway + Load Balancer Nginx ---
   gateway:
     image: nginx:1.25-alpine
     container_name: medoc_pc1_gateway
     restart: always
     environment:
-      # Passez l'IP LAN de PC 2 avant de lancer, ex: $env:PC2_IP="10.182.18.XXX"
+      # Passez l'IP LAN de PC 2 avant de lancer, ex: $env:PC2_IP="172.20.10.4"
       PC2_IP: ${PC2_IP:-host.docker.internal}
     ports:
       - "8000:80"
@@ -99,8 +164,11 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on:
       - user_service
+      - user_service_2
       - doctor_service
+      - doctor_service_2
       - patient_service
+      - patient_service_2
     networks:
       - medoc_pc1_net
 

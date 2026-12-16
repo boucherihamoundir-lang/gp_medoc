@@ -41,33 +41,33 @@ Hosted on **Firebase Hosting** ([`https://drzone-ad80f.web.app`](https://drzone-
 
 ## 🏗️ Architecture & Microservices
 
-The backend in [`backend/`](backend/) decouples MEDOC into **6 independent Django microservices** backed by **PostgreSQL 16** and **Redis 7**, unified behind an **Nginx API Gateway** (`backend/gateway`):
+The backend in [`backend/`](backend/) decouples MEDOC into **6 independent Django microservices** backed by **PostgreSQL 16** and **Redis 7**, unified behind a **load-balanced Nginx API Gateway** (`least_conn` + passive failover across **2 replicas per service**, and `ip_hash` for WebSocket chat):
 
 ```mermaid
 flowchart LR
-    Client["Web / PWA Portal<br/>(HTML5 · JS · Firebase SDK)"] --> Gateway["Nginx API Gateway<br/>:8000 -> :80"]
+    Client["Web / PWA Portal<br/>(HTML5 · JS · Firebase SDK)"] --> Gateway["Nginx API Gateway & Load Balancer<br/>:8000 -> :80 (least_conn + failover)"]
     Client -. Auth & Realtime Sync .-> Firebase["Firebase Auth &<br/>Cloud Firestore"]
 
-    Gateway --> S1["user_service :8001<br/>medoc_users_db"]
-    Gateway --> S2["doctor_service :8002<br/>medoc_doctors_db"]
-    Gateway --> S3["patient_service :8003<br/>medoc_patients_db"]
-    Gateway --> S4["appointment_service :8004<br/>medoc_appointments_db"]
-    Gateway --> S5["chat_service :8005<br/>medoc_chats_db"]
-    Gateway --> S6["prescription_service :8006<br/>medoc_prescriptions_db"]
+    Gateway --> S1["user_service x2 (:8001)<br/>medoc_users_db"]
+    Gateway --> S2["doctor_service x2 (:8002)<br/>medoc_doctors_db"]
+    Gateway --> S3["patient_service x2 (:8003)<br/>medoc_patients_db"]
+    Gateway --> S4["appointment_service x2 (:8004)<br/>medoc_appointments_db"]
+    Gateway --> S5["chat_service x2 (:8005)<br/>medoc_chats_db"]
+    Gateway --> S6["prescription_service x2 (:8006)<br/>medoc_prescriptions_db"]
 
     S1 & S2 & S3 & S4 & S5 & S6 --> PG[("PostgreSQL 16<br/>:5432")]
     S5 --> Redis[("Redis 7<br/>:6379")]
 ```
 
-| Service | Host Port | Database | Responsibility |
-|---|---|---|---|
-| **`gateway`** (Nginx) | `8000` | — | Single API entry point, reverse proxy routing, CORS headers, and WebSocket forwarding |
-| **`user_service`** | `8001` | `medoc_users_db` | Authentication, JWT tokens, account registration, role separation (`patient`, `doctor`, `admin`) |
-| **`doctor_service`** | `8002` | `medoc_doctors_db` | Verified practitioner directory, specialties, clinic availability, profiles & fees |
-| **`patient_service`** | `8003` | `medoc_patients_db` | Shared patient medical profiles, vitals, blood card, allergies & emergency contacts |
-| **`appointment_service`** | `8004` | `medoc_appointments_db` | Appointment scheduling, waiting room & consultation status transitions |
-| **`chat_service`** | `8005` | `medoc_chats_db` | Real-time doctor–patient messaging with Django Channels & Redis |
-| **`prescription_service`** | `8006` | `medoc_prescriptions_db` | Digital medical prescriptions, certificates, and document records |
+| Service | Host Port | Replicas & LB Strategy | Database | Responsibility |
+|---|---|---|---|---|
+| **`gateway`** (Nginx) | `8000` | Primary Edge Proxy | — | Single API entry point, `least_conn` load balancing, failover retry, CORS, WebSockets |
+| **`user_service`** | `8001` | 2x (`least_conn`) | `medoc_users_db` | Authentication, JWT tokens, account registration, role separation (`patient`, `doctor`, `admin`) |
+| **`doctor_service`** | `8002` | 2x (`least_conn`) | `medoc_doctors_db` | Verified practitioner directory, specialties, clinic availability, profiles & fees |
+| **`patient_service`** | `8003` | 2x (`least_conn`) | `medoc_patients_db` | Shared patient medical profiles, vitals, blood card, allergies & emergency contacts |
+| **`appointment_service`** | `8004` | 2x (`least_conn`) | `medoc_appointments_db` | Appointment scheduling, waiting room & consultation status transitions |
+| **`chat_service`** | `8005` | 2x (`ip_hash`) | `medoc_chats_db` | Real-time doctor–patient messaging with Django Channels & Redis |
+| **`prescription_service`** | `8006` | 2x (`least_conn`) | `medoc_prescriptions_db` | Digital medical prescriptions, certificates, and document records |
 
 ---
 
@@ -95,6 +95,7 @@ The repository supports splitting services across two machines on the same netwo
 ```bash
 python backend/test_api.py
 python backend/test_distributed.py
+python backend/test_load_balancer.py
 ```
 
 ### 3. Run Frontend & Test Firestore Security Rules

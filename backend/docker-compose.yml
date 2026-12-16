@@ -32,9 +32,10 @@ services:
       - medoc_network
 
   # =========================================================================
-  # 3. Microservice 1 : Auth & User Management (Port 8001)
+  # 3. Microservice 1 : Auth & User Management (2 répliques, Port 8001)
   # =========================================================================
   user_service:
+    image: backend-user_service:latest
     build:
       context: ./services/user_service
     container_name: medoc_user_service
@@ -51,10 +52,27 @@ services:
     networks:
       - medoc_network
 
+  user_service_2:
+    image: backend-user_service:latest
+    container_name: medoc_user_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_users_db
+      DOCTOR_SERVICE_URL: http://doctor_service:8002
+    command: sh -c "sleep 4 && exec gunicorn user_service.wsgi:application --bind 0.0.0.0:8001 --workers 3"
+    depends_on:
+      - postgres
+      - user_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 4. Microservice 2 : Praticiens & Spécialités (Port 8002)
+  # 4. Microservice 2 : Praticiens & Spécialités (2 répliques, Port 8002)
   # =========================================================================
   doctor_service:
+    image: backend-doctor_service:latest
     build:
       context: ./services/doctor_service
     container_name: medoc_doctor_service
@@ -71,10 +89,27 @@ services:
     networks:
       - medoc_network
 
+  doctor_service_2:
+    image: backend-doctor_service:latest
+    container_name: medoc_doctor_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_doctors_db
+      USER_SERVICE_URL: http://user_service:8001
+    command: sh -c "sleep 4 && exec gunicorn doctor_service.wsgi:application --bind 0.0.0.0:8002 --workers 3"
+    depends_on:
+      - postgres
+      - doctor_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 5. Microservice 3 : Dossiers Médicaux & Urgences Patients (Port 8003)
+  # 5. Microservice 3 : Dossiers Médicaux & Urgences Patients (2 répliques, Port 8003)
   # =========================================================================
   patient_service:
+    image: backend-patient_service:latest
     build:
       context: ./services/patient_service
     container_name: medoc_patient_service
@@ -90,10 +125,26 @@ services:
     networks:
       - medoc_network
 
+  patient_service_2:
+    image: backend-patient_service:latest
+    container_name: medoc_patient_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_patients_db
+    command: sh -c "sleep 4 && exec gunicorn patient_service.wsgi:application --bind 0.0.0.0:8003 --workers 3"
+    depends_on:
+      - postgres
+      - patient_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 6. Microservice 4 : Agenda & Rendez-vous (Port 8004)
+  # 6. Microservice 4 : Agenda & Rendez-vous (2 répliques, Port 8004)
   # =========================================================================
   appointment_service:
+    image: backend-appointment_service:latest
     build:
       context: ./services/appointment_service
     container_name: medoc_appointment_service
@@ -109,10 +160,26 @@ services:
     networks:
       - medoc_network
 
+  appointment_service_2:
+    image: backend-appointment_service:latest
+    container_name: medoc_appointment_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_appointments_db
+    command: sh -c "sleep 4 && exec gunicorn appointment_service.wsgi:application --bind 0.0.0.0:8004 --workers 3"
+    depends_on:
+      - postgres
+      - appointment_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 7. Microservice 5 : Messagerie Temps Réel / Channels (Port 8005)
+  # 7. Microservice 5 : Messagerie Temps Réel / Channels (2 répliques, Port 8005)
   # =========================================================================
   chat_service:
+    image: backend-chat_service:latest
     build:
       context: ./services/chat_service
     container_name: medoc_chat_service
@@ -131,10 +198,29 @@ services:
     networks:
       - medoc_network
 
+  chat_service_2:
+    image: backend-chat_service:latest
+    container_name: medoc_chat_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_chats_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    command: sh -c "sleep 4 && exec daphne -b 0.0.0.0 -p 8005 chat_service.asgi:application"
+    depends_on:
+      - postgres
+      - redis
+      - chat_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 8. Microservice 6 : Ordonnances, Certificats & PDF (Port 8006)
+  # 8. Microservice 6 : Ordonnances, Certificats & PDF (2 répliques, Port 8006)
   # =========================================================================
   prescription_service:
+    image: backend-prescription_service:latest
     build:
       context: ./services/prescription_service
     container_name: medoc_prescription_service
@@ -150,8 +236,23 @@ services:
     networks:
       - medoc_network
 
+  prescription_service_2:
+    image: backend-prescription_service:latest
+    container_name: medoc_prescription_service_2
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: medoc_prescriptions_db
+    command: sh -c "sleep 4 && exec gunicorn prescription_service.wsgi:application --bind 0.0.0.0:8006 --workers 3"
+    depends_on:
+      - postgres
+      - prescription_service
+    networks:
+      - medoc_network
+
   # =========================================================================
-  # 9. API Gateway Nginx (Point d'entrée Unique Port 8000)
+  # 9. API Gateway & Load Balancer Nginx (Point d'entrée Unique Port 8000)
   # =========================================================================
   gateway:
     build:
@@ -164,11 +265,17 @@ services:
       - ../public:/usr/share/nginx/html:ro
     depends_on:
       - user_service
+      - user_service_2
       - doctor_service
+      - doctor_service_2
       - patient_service
+      - patient_service_2
       - appointment_service
+      - appointment_service_2
       - chat_service
+      - chat_service_2
       - prescription_service
+      - prescription_service_2
     networks:
       - medoc_network
 
