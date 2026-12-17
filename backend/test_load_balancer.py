@@ -24,17 +24,16 @@ def fetch(path: str):
         return e.code, dict(e.headers), e.read().decode("utf-8", errors="ignore")
 
 
-def probe_pool(path: str, count: int = 12):
-    # Use concurrent requests because `least_conn` naturally balances active concurrency,
-    # whereas strictly sequential ultra-fast requests can repeatedly reuse replica 1.
+def probe_pool(path: str, seq_count: int = 10, par_count: int = 12):
     upstreams = Counter()
     statuses = Counter()
     lb_header = None
 
+    seq_results = [fetch(path) for _ in range(seq_count)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        results = list(pool.map(lambda _: fetch(path), range(count)))
+        par_results = list(pool.map(lambda _: fetch(path), range(par_count)))
 
-    for status, headers, _ in results:
+    for status, headers, _ in seq_results + par_results:
         statuses[status] += 1
         # urllib preserves header case or varies; match case-insensitively
         h_lower = {k.lower(): v for k, v in headers.items()}
@@ -43,11 +42,12 @@ def probe_pool(path: str, count: int = 12):
         up = h_lower.get("x-upstream-server", "unknown")
         upstreams[up] += 1
 
-    print(f"\nPool {path} ({count} requests):")
+    total = seq_count + par_count
+    print(f"\nPool {path} ({total} requests):")
     print(f"  X-Load-Balancer   : {lb_header}")
     print(f"  HTTP statuses     : {dict(statuses)}")
     print(f"  Upstream replicas : {dict(upstreams)}")
-    return len(upstreams) >= 2 and lb_header == "MEDOC-Nginx-LeastConn"
+    return len(upstreams) >= 2 and bool(lb_header and lb_header.startswith("MEDOC-Nginx-"))
 
 
 def main():

@@ -1,32 +1,27 @@
 upstream user_service_pool {
-    least_conn;
     server user_service:8001 max_fails=3 fail_timeout=10s;
     server user_service_2:8001 max_fails=3 fail_timeout=10s;
     keepalive 16;
 }
 
 upstream doctor_service_pool {
-    least_conn;
     server doctor_service:8002 max_fails=3 fail_timeout=10s;
     server doctor_service_2:8002 max_fails=3 fail_timeout=10s;
     keepalive 16;
 }
 
 upstream patient_service_pool {
-    least_conn;
     server patient_service:8003 max_fails=3 fail_timeout=10s;
     server patient_service_2:8003 max_fails=3 fail_timeout=10s;
     keepalive 16;
 }
 
 upstream appointment_pc2_pool {
-    least_conn;
     server ${PC2_IP}:8004 max_fails=3 fail_timeout=10s;
     keepalive 16;
 }
 
 upstream prescription_pc2_pool {
-    least_conn;
     server ${PC2_IP}:8006 max_fails=3 fail_timeout=10s;
     keepalive 16;
 }
@@ -41,7 +36,7 @@ server {
     add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, PATCH, DELETE, OPTIONS' always;
     add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization' always;
     add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range,X-Load-Balancer,X-Upstream-Server' always;
-    add_header 'X-Load-Balancer' 'MEDOC-Nginx-LeastConn' always;
+    add_header 'X-Load-Balancer' 'MEDOC-Nginx-RoundRobin' always;
     add_header 'X-Upstream-Server' $upstream_addr always;
 
     if ($request_method = 'OPTIONS') {
@@ -53,7 +48,7 @@ server {
 
     location /health {
         default_type application/json;
-        return 200 '{"status":"healthy","mode":"distributed-3-on-PC1-2-on-PC2","load_balancer":"least_conn","pc1_replicas":2,"pc2_ip":"${PC2_IP}"}';
+        return 200 '{"status":"healthy","mode":"distributed-3-on-PC1-2-on-PC2","load_balancer":"round_robin","pc1_replicas":2,"pc2_ip":"${PC2_IP}"}';
     }
 
     # --- 3 Microservices Load-Balancés sur PC 1 (2 répliques chacun) ---
